@@ -128,7 +128,8 @@
   }
   function pennants(a, b, Y, hi, wind, col, T) {
     const w = W(), d = Math.sign(wind), len = 0.5 + Math.abs(wind) * 0.07, flap = Math.sin(T * 8) * 0.1 * Math.min(1, Math.abs(wind) / 8);
-    for (const x of [a, b]) { if (!wind) { w.poly([[x, Y, hi], [x, Y, hi + 0.5], [x + 0.05, Y, hi + 0.5]], col); continue; } w.poly([[x, Y, hi + 0.02], [x + d * len, Y + flap, hi + 0.32], [x, Y, hi + 0.62]], col); }
+    if (!wind) return; // no wind, no pennants (owner, 9 Dec 2026: the limp ones read as glitches)
+    for (const x of [a, b]) { w.poly([[x, Y, hi + 0.02], [x + d * len, Y + flap, hi + 0.32], [x, Y, hi + 0.62]], col); }
   }
   function target(P, L, o, t, T, gx, lo, hi, ok, hitAt) {
     const w = W(), Y = L.dist, a = gx - L.w, b = gx + L.w, done = o && t > o.when - 0.02;
