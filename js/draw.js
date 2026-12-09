@@ -25,7 +25,7 @@
     w.poly(Array.from({ length: 12 }, (_, i) => [c + Math.cos(i / 1.91) * 0.15, Y - 11 + Math.sin(i / 1.91) * 0.15, 0.003]), line);
     // shadows on the grass
     for (const m of L.wall) w.shadow([m.x, m.y], 0.36, 0.18 / (1 + sp.jumpZ(L, m, o ? t : 0) * 2));
-    const K = o ? o.K : null, kx = o ? o.keeperX(Math.min(t, o.save ? o.save.t : 99)) : gx + L.keep.off, KY = Y - 0.25; w.shadow([kx, KY], 0.4, 0.18); w.shadow([b[0], b[1]], sp.R * (1.3 - Math.min(0.6, b[2] * 0.12)), 0.22);
+    const K = o ? o.K : null, kq = o ? o.keeperPose(o.save ? Math.min(t, o.save.t) : t) : null, kx = kq ? kq.x : gx + L.keep.off, KY = Y - 0.25; w.shadow([kx, KY], 0.4, 0.18); w.shadow([b[0], b[1]], sp.R * (1.3 - Math.min(0.6, b[2] * 0.12)), 0.22);
     const items = [];
     items.push({ d: w.depth([gx, Y + 0.6, 1]), f: () => goal(gx, L, line) });
     const done = o && t > o.when, scored = done && o.result === "goal";
@@ -46,10 +46,9 @@
   function keeper(o, t, kx, KY, sp, L) {
     let pose = "keep", tilt = 0, lift = 0;
     if (o) {
-      const K = o.K, base = o.gX(K.tc) + K.off, gap = K.pred - base, dive = Math.abs(gap) > 0.55, s = Math.sign(gap), from = K.tc - 0.45;
-      if (dive && t > from) { const u = Math.min(1, (t - from) / 0.35); tilt = s * 1.25 * u; lift = 0.35 * Math.sin(Math.min(1, u) * Math.PI * 0.6); pose = "jump"; if (t > K.tc + 0.6) { tilt = s * 1.5; lift = 0.05; } }
-      if (t > o.when + 0.2 && o.result === "keeper") { pose = "jump"; tilt = 0; lift = 0.2 * Math.abs(Math.sin(t * 8)); }
-      if (t > o.when + 0.3 && o.result === "goal" && !(dive && t > from)) pose = "hips";
+      // the same pose the physics tests the ball against (sports.js keeperPose)
+      const q = o.keeperPose(o.save ? Math.min(t, o.save.t) : t); tilt = -q.roll; lift = 0.35 * Math.sin(Math.PI * q.u); if (q.u > 0.05) pose = "jump";
+      if (t > o.when + 0.3 && o.result === "goal" && q.u < 0.05) pose = "hips";
     }
     F().figure([kx, KY, 0], { key: L.keep, pose, tilt, lift, gap: sp.turf });
   }

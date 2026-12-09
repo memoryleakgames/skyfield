@@ -13,7 +13,7 @@
   const LIGHT = [-0.35, -0.55, 0.76];
   const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-  const mixc = (a, b, u) => { const p = hex(a), q = hex(b); return "rgb(" + p.map((v, i) => Math.round(v + (q[i] - v) * u)).join(",") + ")"; };
+  const mixc = (a, b, u) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * u).toString(16).padStart(2, "0")).join(""); };
   const shade = (c, k) => k >= 0 ? mixc(c, "#FFFFFF", Math.min(1, k)) : mixc(c, "#000000", Math.min(1, -k));
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -29,10 +29,11 @@
     }
     g.globalAlpha = 1;
   }
-  // A plain block standing at p: sx wide, sy deep, h tall, rolled (radians) about its forward axis, lifted z
-  function block(p, sx, sy, h, roll, col, alpha) {
-    const c = Math.cos(roll || 0), s = Math.sin(roll || 0), cz = h / 2;
-    const at = (x, y, z) => { const dz = z - cz; return [p[0] + x * c - dz * s, p[1] + y, p[2] + cz + x * s + dz * c]; };
+  // A plain block standing at p: sx wide, sy deep, h tall, rolled (radians) about its forward axis, lifted z,
+  // and leaned back (pitch, radians: the top tips away from the kicker) about its middle
+  function block(p, sx, sy, h, roll, col, alpha, pitch) {
+    const c = Math.cos(roll || 0), s = Math.sin(roll || 0), cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0), cz = h / 2;
+    const at = (x, y, z) => { const dz = z - cz, rx = x * c - dz * s, rz = x * s + dz * c; return [p[0] + rx, p[1] + y * cp + rz * sp, p[2] + cz - y * sp + rz * cp]; };
     const v = []; for (const z of [0, h]) for (const [x, y] of [[-sx / 2, -sy / 2], [sx / 2, -sy / 2], [sx / 2, sy / 2], [-sx / 2, sy / 2]]) v.push(at(x, y, z));
     const F = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].map(ix => ({ pts: ix.map(i => v[i]) }));
     F[1].col = shade(col, 0.22); // the lit top
@@ -161,6 +162,26 @@
     g.globalAlpha = 1;
   }
 
+  // Struck by the orb: the block is shoved back a little, leans and springs upright, and lights up in the orb's color
+  function struck(u, dir) {
+    if (u < 0) return { dx: 0, dy: 0, pitch: 0, glow: 0 };
+    const push = 0.38 * (1 - Math.exp(-u * 7)), lean = 0.32 * Math.exp(-u * 3.2) * Math.sin(Math.min(u * 9, Math.PI / 2 + u * 6));
+    return { dx: dir[0] * push, dy: dir[1] * push, pitch: lean, glow: Math.exp(-u * 3) };
+  }
+  const lit = (col, k) => k > 0.01 ? mixc(col, ORB.fill, 0.75 * k) : col;
+  // An energy splash where the orb strikes: a bright core, a ring racing out and short sparks (deterministic for replays)
+  function zap(c, u) {
+    if (u < 0 || u > 0.9) return; const w = W(), g = w.V.ctx, q = w.project(c); if (!q) return; const f = 1 - u / 0.9;
+    g.save(); g.globalCompositeOperation = "lighter";
+    const r = q.k * (0.25 + 0.9 * Math.sqrt(u)), gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+    gr.addColorStop(0, "rgba(255,248,220," + (0.95 * f) + ")"); gr.addColorStop(0.35, "rgba(255,231,163," + (0.6 * f) + ")"); gr.addColorStop(1, "rgba(255,231,163,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill();
+    g.strokeStyle = "rgba(255,240,200," + f + ")"; g.lineWidth = Math.max(1.5, q.k * 0.05 * f); g.beginPath(); g.arc(q.x, q.y, q.k * (0.15 + 1.5 * u), 0, 7); g.stroke();
+    g.lineCap = "round";
+    for (let i = 0; i < 12; i++) { const a = hash(i + 21) * 6.283, d0 = q.k * (0.15 + 1.2 * u), d1 = d0 + q.k * 0.3 * f * (0.5 + hash(i + 4)); g.beginPath(); g.moveTo(q.x + Math.cos(a) * d0, q.y + Math.sin(a) * d0); g.lineTo(q.x + Math.cos(a) * d1, q.y + Math.sin(a) * d1); g.stroke(); }
+    g.restore();
+  }
+
   // The orb: hidden once it's gone through the frame; after a miss it dims and shrinks
   function orb(o, t, b, R, ok, hitAt, oval) {
     const w = W(), g = w.V.ctx; if (o && ok && t > hitAt + 0.02) return;
@@ -178,49 +199,54 @@
     const { L, o, t, T, sp } = st, w = W(), P = PAL.soccer, start = [0, 0, sp.R], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
     field(P, L, T, 16); motes(P, L, T);
     const ok = o && o.result === "goal", hitAt = ok && o.cross ? o.cross.t : 99, done = o && t > o.when;
-    for (const m of L.wall) w.shadow([m.x, m.y], 0.4, 0.16 / (1 + sp.jumpZ(L, m, o ? t : 0) * 2));
-    const kx = o ? o.keeperX(Math.min(t, o.save ? o.save.t : 99)) : gx + L.keep.off, KY = Y - 0.25; w.shadow([kx, KY], 0.5, 0.16); w.shadow([b[0], b[1]], sp.R * (1.2 - Math.min(0.6, b[2] * 0.12)), 0.2);
+    const dir = o && o.dir ? o.dir : [0, 1], hitOf = m => { const i = o ? o.hits.indexOf(m) : -1; return i < 0 ? null : o.hitAt[i]; };
+    for (const m of L.wall) { const h = hitOf(m), r = struck(h ? t - h.t : -1, dir); w.shadow([m.x + r.dx, m.y + r.dy], 0.4, 0.16 / (1 + sp.jumpZ(L, m, o ? t : 0) * 2)); }
+    const KY = Y - 0.25, kp = keepPose(o, t, gx, L), kx = kp.x; w.shadow([kx, KY + kp.dy], 0.5 + 0.4 * kp.u, 0.16); w.shadow([b[0], b[1]], sp.R * (1.2 - Math.min(0.6, b[2] * 0.12)), 0.2);
     const items = [];
     items.push({ d: w.depth([gx, Y + 0.3, 1]), f: () => target(P, L, o, t, T, gx, 0, L.h, ok, hitAt) });
+    const [ww, wd, wh] = sp.BOX.wall;
     for (const m of L.wall) {
-      const z = o ? sp.jumpZ(L, m, t) : 0, hit = o && o.hits.includes(m), hu = hit && o.spin ? t - o.spin.stop : -1, bow = ok && done ? Math.min(1, (t - o.when) * 3) : 0;
-      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x, m.y, z], 0.5, 0.36, 1.8 - 0.35 * bow, hu > 0 && hu < 0.6 ? Math.sin(hu * 30) * 0.08 * (1 - hu / 0.6) : 0, hu > 0 && hu < 0.4 ? shade(P.block, 0.35 * (1 - hu / 0.4)) : P.block) });
+      const z = o ? sp.jumpZ(L, m, t) : 0, h = hitOf(m), r = struck(h ? t - h.t : -1, dir), bow = ok && done ? ease((t - o.when) * 2.5) : 0;
+      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x + r.dx, m.y + r.dy, z], ww, wd, wh - 0.35 * bow, 0, lit(P.block, r.glow), undefined, r.pitch) });
+      if (h) items.push({ d: w.depth(h.p) - 0.1, f: () => zap(h.p, t - h.t) });
     }
-    items.push({ d: w.depth([kx, KY, 1]), f: () => keeper(o, t, kx, KY, P) });
+    items.push({ d: w.depth([kx, KY, 1]), f: () => block([kx, KY + kp.dy, kp.z - sp.BOX.keep[2] / 2], sp.BOX.keep[0], sp.BOX.keep[1], sp.BOX.keep[2], kp.roll, lit(P.block, kp.glow), undefined, kp.pitch) });
+    if (o && o.save) items.push({ d: w.depth(o.save.p) - 0.1, f: () => zap(o.save.p, t - o.save.t) });
     items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, hitAt, false) });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     if (ok && o.cross) burst([o.cross.x, Y, o.cross.z], t - hitAt, [P.target, ORB.fill, "#FFFFFF"]);
-    if (o && !ok) puff(at(o, Math.min(o.when, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when)), t - o.when);
+    if (o && !ok && !o.save && !o.hits.length) puff(at(o, Math.min(o.when, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when)), t - o.when);
     return b;
   }
-  function keeper(o, t, kx, KY, P) {
-    let roll = 0, lift = 0;
-    if (o) {
-      const K = o.K, base = o.gX(K.tc) + K.off, gap = K.pred - base, dive = Math.abs(gap) > 0.55, s = Math.sign(gap), from = K.tc - 0.45;
-      if (dive && t > from) { const u = Math.min(1, (t - from) / 0.35); roll = -s * 1.2 * u; lift = 0.35 * Math.sin(u * Math.PI * 0.6); if (t > K.tc + 0.6) { roll = -s * 1.45; lift = 0.02; } }
-      if (t > o.when + 0.2 && o.result === "keeper") { roll = 0; lift = 0.2 * Math.abs(Math.sin(t * 8)); }
-    }
-    block([kx, KY, lift], 0.85, 0.4, 1.95, roll, P.block);
+  // The keeper as the physics has him (the same box the ball is tested against); after a save he's shoved back and lit up
+  function keepPose(o, t, gx, L) {
+    if (!o) return { x: gx + L.keep.off, z: EO.SPORTS.soccer.BOX.keep[2] / 2, roll: 0, u: 0, dy: 0, pitch: 0, glow: 0 };
+    const q = o.keeperPose(o.save ? Math.min(t, o.save.t) : t), r = struck(o.save ? t - o.save.t : -1, o.dir || [0, 1]);
+    return { x: q.x + r.dx, z: q.z, roll: q.roll, u: q.u, dy: r.dy, pitch: r.pitch, glow: r.glow };
   }
+  const ease = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 
   // ---------- Field goal ----------
   function fg(st) {
     const { L, o, t, T, sp } = st, w = W(), P = PAL.fg, FGc = sp.FG, start = [0, 0, FGc.start], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
     field(P, L, T, 20); motes(P, L, T);
     const ok = o && o.result === "good", hitAt = ok && o.cross ? o.cross.t : 99;
-    for (const m of L.rush) w.shadow([m.x, m.y], 0.42, 0.16);
+    const dir = o && o.dir ? o.dir : [0, 1], hitOf = m => { const i = o ? o.hits.indexOf(m) : -1; return i < 0 ? null : o.hitAt[i]; };
+    for (const m of L.rush) { const h = hitOf(m), r = struck(h ? t - h.t : -1, dir); w.shadow([m.x + r.dx, m.y + r.dy], 0.42, 0.16); }
     w.shadow([b[0], b[1]], sp.R * (1.3 - Math.min(0.6, b[2] * 0.1)), 0.2);
     const items = [];
     items.push({ d: w.depth([gx, Y, 6]), f: () => target(P, L, o, t, T, gx, FGc.bar, FGc.top9, ok, hitAt) });
+    const [rw, rd] = sp.BOX.rush;
     for (const m of L.rush) {
-      const z = o ? sp.rushZ(L, m, t) : 0, up = o ? Math.min(1, t / 0.2) : 0, hit = o && o.hits.includes(m), hu = hit && o.spin ? t - o.spin.stop : -1;
-      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x, m.y, z], 0.7, 0.45, 1.25 + 0.85 * up, 0, hu > 0 && hu < 0.4 ? shade(P.block, 0.35 * (1 - hu / 0.4)) : P.block) });
+      const z = o ? sp.rushZ(L, m, t) : 0, bh = sp.rushH(o ? t : 0), h = hitOf(m), r = struck(h ? t - h.t : -1, dir);
+      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x + r.dx, m.y + r.dy, z], rw, rd, bh, 0, lit(P.block, r.glow), undefined, r.pitch) });
+      if (h) items.push({ d: w.depth(h.p) - 0.1, f: () => zap(h.p, t - h.t) });
     }
     if (!o) items.push({ d: w.depth([0, 0, 0]) + 0.01, f: () => { block([0, 0, 0], 0.12, 0.12, 0.14, 0, P.block); } });
     items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, hitAt, true) });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     if (ok && o.cross) burst([o.gX(o.cross.t) + o.cross.dx, Y, o.cross.z], t - hitAt, [P.target, ORB.fill, "#FFFFFF"]);
-    if (o && !ok) puff(at(o, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when), t - o.when);
+    if (o && !ok && !o.hits.length) puff(at(o, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when), t - o.when);
     return b;
   }
 

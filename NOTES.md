@@ -46,6 +46,17 @@ football's end-over-end tumble), from data the physics stores in `o.spin`.
 - **The island has thickness**: pale lip, thick rock body, rock tapering to a point, a bright rim, its shadow on
   the sea of mist far below, and a darker vignette so the island stands out from the space around it.
 
+## Owner decisions, 9 Dec 2026 (third round)
+- **Hitboxes are the drawn shapes.** The wall, the field goal rush and the keeper are tested as the same boxes the
+  realm draws (`EO.SPORTS.soccer.BOX`, `toBox` in sports.js). The old keeper "reach" (up to 1.8 m either side of an
+  0.85 m block) is gone: he slides, and if he can't get there on his feet he dives, tipping over sideways and lunging
+  toward where he reads the ball (`keeperPose(t)`, used by both the physics and both looks). Difficulty checked:
+  free kick goal rates are within about half a point of before at every level.
+- **Impacts are energy hits**: a struck block is shoved back a little, leans and springs upright, and lights up in
+  the orb's color, with a bright splash (core, ring, sparks) where the orb touched it. No more hop, shake and darken.
+- **No freeze**: a shot runs to `o.end` (1.9 s after the result) so the burst and every reaction finish, then holds
+  there; the sky, wind and pennants keep moving on the result screen. A miss resets 1.6 s after the result.
+
 ## How it plays
 - Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
 - Three tries per run; the third miss ends it.

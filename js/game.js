@@ -236,9 +236,9 @@
       const o = S.o; S.t += dt * (S.mode === "replay" ? S.rate : 1);
       while (S.next < o.ev.length && o.ev[S.next].t <= S.t) { const e = o.ev[S.next++]; SND.play(e.what, e.v); }
       if (S.mode === "fly" && S.t >= o.when && !S.msg) { S.msg = " "; finish(); S.mode = "fly"; $("after").hidden = true; }
-      if (S.mode === "fly" && S.msg && !S.sp.ok(o.result) && S.t >= Math.max(o.when + 1.2, Math.min(o.when + 1.5, o.end + 0.4))) { next(); return; }
+      if (S.mode === "fly" && S.msg && !S.sp.ok(o.result) && S.t >= o.when + 1.6) { next(); return; }
       if (S.mode === "replay" && S.t >= o.end) { S.t = o.end; S.paused = true; scrubLook(); }
-      else if (S.mode === "fly" && S.sp.ok(o.result) && S.t >= o.end + 0.4) { S.mode = "result"; S.t = o.end; $("after").hidden = false; scrubLook(); }
+      else if (S.mode === "fly" && S.sp.ok(o.result) && S.t >= o.end) { S.mode = "result"; S.t = o.end; $("after").hidden = false; scrubLook(); }
     }
     if (S.o && (S.mode === "result" || S.mode === "replay") && document.activeElement !== $("time")) $("time").value = Math.round(1000 * S.t / S.o.end);
   }
@@ -249,7 +249,7 @@
       if (S.mode !== "pause" && S.mode !== "over") step(dt);
       const b = EO.DRAW.ballAt(S.o, S.t, startPos()); steer(dt, b); W.eye();
       const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
-      ART()[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" ? S.T : S.T0 + S.t, sp: S.sp });
+      ART()[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" || S.mode === "result" ? S.T : S.T0 + S.t, sp: S.sp });
       controls(b);
     } else idle(dt);
     requestAnimationFrame(frame);

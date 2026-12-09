@@ -6,10 +6,18 @@
   const EO = root.EO = root.EO || {};
   const DT = 1 / 240, R = 0.2, D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sine = u => Math.sin(Math.PI * clamp(u, 0, 1));
-  // Distance from point p to the vertical segment at (x, y) from z0 to z1
-  const toPole = (p, x, y, z0, z1) => Math.hypot(p[0] - x, p[1] - y, p[2] - clamp(p[2], z0, z1));
   // Distance from p to the segment a-b
   function toSeg(p, a, b) { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1, u = clamp(((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / l, 0, 1); return Math.hypot(p[0] - a[0] - ab[0] * u, p[1] - a[1] - ab[1] * u, p[2] - a[2] - ab[2] * u); }
+  // Distance from p to a box centered at c with half sizes hx, hy, hz, rolled (radians) about the forward (y) axis.
+  // The same boxes are drawn in the realm look, so what you see is what you hit.
+  function toBox(p, c, hx, hy, hz, roll) {
+    const r = roll || 0, cs = Math.cos(r), sn = Math.sin(r), dx = p[0] - c[0], dz = p[2] - c[2];
+    const lx = dx * cs + dz * sn, lz = -dx * sn + dz * cs, ly = p[1] - c[1];
+    return Math.hypot(lx - clamp(lx, -hx, hx), ly - clamp(ly, -hy, hy), lz - clamp(lz, -hz, hz));
+  }
+  // Blocker sizes (width, depth, height), shared with the drawing
+  const BOX = { wall: [0.5, 0.36, 1.8], keep: [0.85, 0.4, 1.95], rush: [0.7, 0.45, 2.1] };
+  const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   const slide = (L, T) => L.move ? L.move.amp * Math.sin(T * 2 * Math.PI / L.move.per + L.move.ph) : 0;
 
   // ================= Free kick =================
@@ -38,8 +46,11 @@
     const dry = s.dry ? null : socSim(L, Object.assign({}, s, { sx: 0, dry: true, wild: 0 }), T0).cross;
     const K = Object.assign({}, L.keep, { tc: dry ? dry.t : 9, pred: dry ? clamp(dry.x, gX(dry.t) - L.w - 0.4, gX(dry.t) + L.w + 0.4) : gX(1) + L.keep.off });
     const keeperX = t => { const base = gX(t) + K.off, go = clamp(K.pred - (gX(K.tc) + K.off), -K.speed * Math.max(0, t - K.react), K.speed * Math.max(0, t - K.react)); return base + go; };
+    // If he can't get there on his feet he dives: the block tips over sideways and lunges toward the ball
+    { const gap = K.pred - keeperX(K.tc); K.side = Math.sign(gap) || 1; K.dive = Math.abs(gap) > 0.25; K.shift = K.dive ? clamp(Math.abs(gap) - 0.2, 0, K.reach - 0.5) : 0; }
+    const keeperPose = t => { const [, , kh] = BOX.keep, u = K.dive ? ease((t - (K.tc - 0.42)) / 0.4) : 0; return { x: keeperX(t) + K.side * K.shift * u, z: kh / 2 + (0.7 - kh / 2) * u + 0.35 * Math.sin(Math.PI * u), roll: -K.side * 1.3 * u, u }; };
     const p = [0, 0, R], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
-    const o = { sport: "soccer", pts: [p.slice()], ev: [{ t: 0, what: "kick", v: s.p }], result: "", when: 0, end: 0, hits: [], save: null, K, keeperX, gX, cross: null, bonus: "" };
+    const o = { sport: "soccer", pts: [p.slice()], ev: [{ t: 0, what: "kick", v: s.p }], result: "", when: 0, end: 0, hits: [], hitAt: [], save: null, K, keeperX, keeperPose, gX, cross: null, bonus: "" };
     const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
     let net = false, last = -1;
     const bounce = (n, deep, t) => { for (let j = 0; j < 3; j++) p[j] += n[j] * deep; const d = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (d >= 0) return; for (let j = 0; j < 3; j++) u[j] = (u[j] - 1.6 * d * n[j]) * 0.92; if (t - last > 0.08) { ev(t, "post", -d / 12); last = t; } spin *= 0.3; o.post = o.post || t; };
@@ -52,13 +63,14 @@
       if (s.dry) { if (!o.cross && y0 < KY && p[1] >= KY) { o.cross = { t, x: p[0], z: p[2] }; return o; } continue; }
       // The wall
       if (!net) for (const m of L.wall) {
-        if (o.hits.includes(m)) continue; const z = jumpZ(L, m, t), top = L.jump ? 2.05 : 1.78;
-        if (toPole(p, m.x, m.y, z + 0.25, z + top) > R + 0.2) continue;
-        o.hits.push(m); ev(t, "thump", sp / 20); const dx = p[0] - m.x; u[0] = u[0] * 0.4 + (dx >= 0 ? 1 : -1) * 1.3; u[1] = -Math.abs(u[1]) * 0.22; u[2] = u[2] * 0.4 + 0.8; spin = 0; p[1] = Math.min(p[1], m.y - R - 0.21); decide("wall", t + 0.25); o.who = m;
+        if (o.hits.includes(m)) continue; const z = jumpZ(L, m, t), [bw, bd, bh] = BOX.wall;
+        if (toBox(p, [m.x, m.y, z + bh / 2], bw / 2, bd / 2, bh / 2, 0) > R) continue;
+        o.hits.push(m); o.hitAt.push({ t, p: p.slice() }); ev(t, "thump", sp / 20); const dx = p[0] - m.x; u[0] = u[0] * 0.4 + (dx >= 0 ? 1 : -1) * 1.3; u[1] = -Math.abs(u[1]) * 0.22; u[2] = u[2] * 0.4 + 0.8; spin = 0; p[1] = Math.min(p[1], m.y - R - 0.21); decide("wall", t + 0.25); o.who = m;
       }
-      // The keeper: wherever he's got to, he covers his reach
-      if (!o.save && !net && y0 < KY && p[1] >= KY && Math.abs(p[0] - gX(t)) < L.w + 0.35) {
-        const kx = keeperX(t); if (Math.abs(p[0] - kx) < K.reach && p[2] < 2.35) { o.save = { t, x: p[0], z: p[2], kx }; ev(t, "glove", sp / 20); u[1] = -Math.abs(u[1]) * 0.25; u[0] = u[0] * 0.3 + (p[0] >= kx ? 1.6 : -1.6); u[2] = u[2] * 0.3 + 1.2; spin = 0; p[1] = KY - 0.02; decide("keeper", t + 0.3); }
+      // The keeper: only the block itself, where it is drawn, can stop the ball
+      if (!o.save && !net && Math.abs(p[1] - KY) < 0.6) {
+        const q = keeperPose(t), [kw, kd, kh] = BOX.keep;
+        if (toBox(p, [q.x, KY, q.z], kw / 2, kd / 2, kh / 2, q.roll) < R) { o.save = { t, x: p[0], z: p[2], p: p.slice(), kx: q.x }; ev(t, "glove", sp / 20); u[1] = -Math.abs(u[1]) * 0.25; u[0] = u[0] * 0.3 + (p[0] >= q.x ? 1.6 : -1.6); u[2] = u[2] * 0.3 + 1.2; spin = 0; p[1] = Math.min(p[1], KY - kd / 2 - R - 0.01); decide("keeper", t + 0.3); }
       }
       // Posts and crossbar
       const gx = gX(t);
@@ -83,7 +95,8 @@
       if (!o.result && (p[1] > L.dist + 40 || p[1] < -30 || Math.abs(p[0]) > 70)) decide("wide", t);
     }
     if (!o.result) decide("short", o.pts.length / 60);
-    o.end = Math.min(o.pts.length / 60, o.when + 1.6); spinInfo(o, s, spin0); return o;
+    // End long enough for every reaction to play out; after its last point the ball just rests there
+    o.end = o.when + 1.9; spinInfo(o, s, spin0); return o;
   }
 
   // ================= Field goal =================
@@ -99,12 +112,13 @@
       move: k >= 9 ? { amp: Math.min(3, 0.6 + 0.25 * (k - 9)), per: 5, ph: rnd() * 6.28 } : null
     };
   }
+  const rushH = t => BOX.rush[2] - 0.85 * (1 - Math.min(1, Math.max(0, t) / 0.2)); // they stand up as you kick
   const rushZ = (L, m, t) => L.hop * sine((t - 0.06 - m.ph) / 0.6);
   function fgSim(L, s, T0) {
     let v = FG.vMin + (FG.vMax - FG.vMin) * Math.pow(s.p, FG.ease); const loft = (FG.mid + (s.sy > 0 ? FG.low : FG.top) * s.sy + (s.over ? FG.over : 0)) * D2R; let spin = -s.sx;
     if (s.over) { v *= 1.05; spin += (s.wild || 0.6) * 2.4; } const spin0 = spin;
     const gX = t => L.gx + slide(L, T0 + t), p = [0, 0, FG.start], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
-    const o = { sport: "fg", pts: [p.slice()], ev: [{ t: 0, what: "punt", v: s.p }], result: "", when: 0, end: 0, hits: [], gX, cross: null, bonus: "", doink: null };
+    const o = { sport: "fg", pts: [p.slice()], ev: [{ t: 0, what: "punt", v: s.p }], result: "", when: 0, end: 0, hits: [], hitAt: [], gX, cross: null, bonus: "", doink: null };
     const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
     let bounced = 0;
     for (let i = 1; i <= 9 / DT; i++) {
@@ -114,9 +128,9 @@
       for (let j = 0; j < 3; j++) p[j] += u[j] * DT;
       // The rush: they spring up with their arms high
       for (const m of L.rush) {
-        if (o.hits.includes(m) || o.result) continue; const z = rushZ(L, m, t);
-        if (toPole(p, m.x, m.y, z + 0.3, z + 2.15) > R + 0.22) continue;
-        o.hits.push(m); ev(t, "thump", 0.7); u[1] *= -0.22; u[0] = u[0] * 0.3 + (p[0] >= m.x ? 0.8 : -0.8); u[2] = Math.abs(u[2]) * 0.2 + 0.8; p[1] = m.y - R - 0.25; spin = 0; decide("block", t + 0.35);
+        if (o.hits.includes(m) || o.result) continue; const z = rushZ(L, m, t), [bw, bd] = BOX.rush, bh = rushH(t);
+        if (toBox(p, [m.x, m.y, z + bh / 2], bw / 2, bd / 2, bh / 2, 0) > R) continue;
+        o.hits.push(m); o.hitAt.push({ t, p: p.slice() }); ev(t, "thump", 0.7); u[1] *= -0.22; u[0] = u[0] * 0.3 + (p[0] >= m.x ? 0.8 : -0.8); u[2] = Math.abs(u[2]) * 0.2 + 0.8; p[1] = m.y - R - 0.25; spin = 0; decide("block", t + 0.35);
       }
       // The posts (Marcus's rules: off the inside of an upright or the bar can still be good)
       if (!o.cross && old < L.dist && p[1] >= L.dist) {
@@ -139,7 +153,7 @@
       if (still && !o.result) { decide("short", t); break; }
     }
     if (!o.result) decide("short", o.pts.length / 60);
-    o.end = Math.min(o.pts.length / 60, o.when + 1.8); spinInfo(o, s, spin0); return o;
+    o.end = o.when + 1.9; spinInfo(o, s, spin0); return o;
   }
 
   // ================= What changed this level (plain words, owner 9 Dec 2026: no jokes, a calm time passer) =================
@@ -165,8 +179,8 @@
   function missLine(o) { return MISS[o.result] || "Miss"; }
 
   EO.SPORTS = {
-    soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
-    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" }
+    soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, BOX, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
+    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, rushH, BOX, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" }
   };
   EO.slide = slide; EO.missLine = missLine;
 })(typeof window !== "undefined" ? window : globalThis);
