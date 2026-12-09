@@ -27,7 +27,9 @@ Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj
     jumping higher (k 2+), the posts slide on a trailer (k 9+).
   - The banner line for each level comes from `news()`: it names the one thing that changed.
 - `node test/sweep.js` (random shots) and `node test/window.js` (how big the window of good shots is; slow)
-  check every level stays possible. Free kick window: 14% at k 0, 6% at k 7.
+  check every level stays possible. No level tested (k 0 to 40) was ever impossible. Share of a shot grid that scores:
+  free kick 14% (k 0), 6% (k 7), 3% (k 12), about 1.5% from k 16; field goal 21%, 3.4%, 1%, about 0.5% from k 16.
+  The field goal gets hard fast after k 7: the first thing to tune if the playtest feels unfair.
 
 ## Shooting from any camera
 `EO.W.aimFrom` finds the ground direction whose on-screen direction matches the opposite of your pull, so you
