@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Source of images/social-card.png (1200x630) and, with ?shot, images/home-card.png (1200x675). Render: python tools/make_images.py -->
+<html lang="en"><head><meta charset="utf-8"><title>Skyfield preview</title><base href="../">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;overflow:hidden}canvas{display:block;width:1200px;height:630px}</style></head><body><canvas id="c"></canvas>
+<script>window.EO = {};</script>
+<script src="js/world.js"></script><script src="js/sports.js"></script><script src="js/ball.js"></script><script src="js/realm.js"></script>
+<script>
+// A hoop shot dropping toward the ring, drawn by the game's own renderer, with the title on a studio-frame card
+const cv = document.getElementById("c"), tall = location.search === "?shot" ? 675 : 630, W = EO.W, SP = EO.SPORTS.hoop;
+cv.style.height = tall + "px";
+Promise.all(["800", "600"].map((w) => document.fonts.load(`${w} 40px Rubik`).catch(() => 0))).then(() => {
+  W.resize(cv);
+  let seed = 11; const L = SP.layout(4, () => (seed = (seed * 16807) % 2147483647) / 2147483647); L.float = []; L.wind = 0; L.move = null;
+  // find a clean swish to show
+  const aim = Math.atan2(L.gx, L.dist); let o = null;
+  for (let p = 0.2; p <= 1 && !o; p += 0.003) for (let a = -0.06; a <= 0.06 && !o; a += 0.005) { const s = SP.simulate(L, { p, sy: 0.4, sx: 0, angle: aim + a, over: false }, 0); if (s.result === "in" && s.bonus) o = s; }
+  const t = o.cross.t - 0.22, G = SP.target(L, 0), yaw = Math.atan2(G[0], G[1]);
+  Object.assign(W.cam, { t: [G[0] - 2.6, G[1] - 1.5, L.z * 0.7], yaw: yaw - 0.12, pitch: 0.36, d: 10 }); // the hoop sits right of center, the title on the left
+  W.eye();
+  const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
+  EO.REALM.hoop({ L, o, t, T: 3, sp: SP });
+  // the title card (studio frame: paper, black outline, hard shadow)
+  const box = (x, y, w, h) => { g.fillStyle = "#000"; g.fillRect(x + 8, y + 8, w, h); g.fillStyle = "#FAF7F0"; g.fillRect(x, y, w, h); g.lineWidth = 5; g.strokeStyle = "#000"; g.strokeRect(x, y, w, h); };
+  const y0 = tall / 2 - 105; box(70, y0, 470, 210);
+  g.fillStyle = "#1E2328"; g.textAlign = "left"; g.font = "800 92px Rubik"; g.fillText("Skyfield", 104, y0 + 104);
+  g.font = "600 25px Rubik"; g.fillText("Five sports on floating islands.", 106, y0 + 148); g.fillText("Endless levels, one more go.", 106, y0 + 180);
+  document.title = "ready";
+});
+</script></body></html>
