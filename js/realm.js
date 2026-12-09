@@ -1,6 +1,6 @@
 // The "realm" look (owner idea, 9 Dec 2026): ultra minimal, like a puzzle world. The field is a floating stone island
 // in mist, opponents are plain blocks, the target is a thin glowing frame in the air that bursts when you hit it and
-// goes dull when you miss. The ball is one glowing orb whose shape follows the sport. Same physics, same interface as EO.DRAW.
+// goes dull when you miss. The ball is one glowing orb whose shape follows the sport. 
 // Everything that happens after the kick is worked out from t alone, so replays and scrubbing show it exactly.
 (function () {
   "use strict";
@@ -187,16 +187,16 @@
     const w = W(), g = w.V.ctx; if (o && ok && t > hitAt + 0.02) return;
     const miss = o && !ok && t > o.when, u = miss ? Math.min(1, (t - o.when) * 1.5) : 0;
     // a soft trail
-    if (o && t > 0) for (let i = 8; i > 0; i--) { const v = t - i * 0.03; if (v < 0) continue; const q = w.project(EO.DRAW.ballAt(o, v, b)); if (!q) continue; g.globalAlpha = 0.22 * (1 - i / 9) * (1 - u); g.fillStyle = ORB.fill; g.beginPath(); g.arc(q.x, q.y, R * q.k * (1 - i / 12), 0, 7); g.fill(); }
+    if (o && t > 0) for (let i = 8; i > 0; i--) { const v = t - i * 0.03; if (v < 0) continue; const q = w.project(EO.BALL.at(o, v, b)); if (!q) continue; g.globalAlpha = 0.22 * (1 - i / 9) * (1 - u); g.fillStyle = ORB.fill; g.beginPath(); g.arc(q.x, q.y, R * q.k * (1 - i / 12), 0, 7); g.fill(); }
     g.globalAlpha = 1;
     const look = { fill: miss ? mixc(ORB.fill, "#A9A6B8", u) : ORB.fill, band: miss ? mixc(ORB.band, "#77748A", u) : ORB.band, glow: miss ? null : ORB.glow, scale: 1 - 0.3 * u };
     if (oval) B().ovoid(b, R, o, t, look); else B().sphere(b, R, o, t, look);
   }
-  const at = (o, t) => EO.DRAW.ballAt(o, t, null);
+  const at = (o, t) => EO.BALL.at(o, t, null);
 
   // ---------- Free kick ----------
   function soccer(st) {
-    const { L, o, t, T, sp } = st, w = W(), P = PAL.soccer, start = [0, 0, sp.R], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
+    const { L, o, t, T, sp } = st, w = W(), P = PAL.soccer, start = [0, 0, sp.R], b = EO.BALL.at(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
     field(P, L, T, 16); motes(P, L, T);
     const ok = o && o.result === "goal", hitAt = ok && o.cross ? o.cross.t : 99, done = o && t > o.when;
     const dir = o && o.dir ? o.dir : [0, 1], hitOf = m => { const i = o ? o.hits.indexOf(m) : -1; return i < 0 ? null : o.hitAt[i]; };
@@ -228,7 +228,7 @@
 
   // ---------- Field goal ----------
   function fg(st) {
-    const { L, o, t, T, sp } = st, w = W(), P = PAL.fg, FGc = sp.FG, start = [0, 0, FGc.start], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
+    const { L, o, t, T, sp } = st, w = W(), P = PAL.fg, FGc = sp.FG, start = [0, 0, FGc.start], b = EO.BALL.at(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
     field(P, L, T, 20); motes(P, L, T);
     const ok = o && o.result === "good", hitAt = ok && o.cross ? o.cross.t : 99;
     const dir = o && o.dir ? o.dir : [0, 1], hitOf = m => { const i = o ? o.hits.indexOf(m) : -1; return i < 0 ? null : o.hitAt[i]; };

@@ -1,28 +1,30 @@
-# python tools/make_icons.py : draws the home-screen icons (a pictogram player leaping for a ball on a sunny field).
-import math
-from PIL import Image, ImageDraw
-INK, SUN, TURF, PAPER, SLATE = (30, 35, 40), (255, 200, 69), (34, 170, 58), (250, 247, 240), (76, 89, 102)
-# the 'jump' pose from js/figures.js, meters, y up
-P = {"head": (0, 1.76), "sh": [(-0.21, 1.49), (0.21, 1.49)], "hip": [(-0.13, 0.97), (0.13, 0.97)],
-     "arms": [[(-0.2, 1.45), (-0.3, 1.75), (-0.26, 2.08)], [(0.2, 1.45), (0.3, 1.75), (0.26, 2.08)]],
-     "legs": [[(-0.1, 0.97), (-0.16, 0.55), (-0.1, 0.12), (-0.2, 0.06)], [(0.1, 0.97), (0.16, 0.55), (0.1, 0.12), (0.2, 0.06)]]}
-def icon(size, slate):
-    S = 4; n = size * S; im = Image.new("RGB", (n, n), SLATE if slate else SUN); d = ImageDraw.Draw(im)
-    m = n * (0.1 if slate else 0); inner = (m, m, n - m, n - m)
-    if slate: d.rectangle(inner, fill=SUN)
-    w = n - 2 * m; d.rectangle((m, m + w * 0.72, n - m, n - m), fill=TURF); d.rectangle((m, m + w * 0.72, n - m, m + w * 0.72 + w * 0.02), fill=PAPER)
-    k = w * 0.33; ox, oy = m + w * 0.42, m + w * 0.86
-    T = lambda p: (ox + p[0] * k, oy - p[1] * k)
-    def quad(a, b, wa, wb):
-        dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy) or 1; nx, ny = -dy / l, dx / l
-        d.polygon([T((a[0] + nx * wa / 2, a[1] + ny * wa / 2)), T((b[0] + nx * wb / 2, b[1] + ny * wb / 2)), T((b[0] - nx * wb / 2, b[1] - ny * wb / 2)), T((a[0] - nx * wa / 2, a[1] - ny * wa / 2))], fill=INK)
-    d.polygon([T(P["sh"][0]), T(P["sh"][1]), T(P["hip"][1]), T(P["hip"][0])], fill=INK)
-    for pts, w0, w1 in [(a, 0.138, 0.084) for a in P["arms"]] + [(l, 0.172, 0.102) for l in P["legs"]]:
-        mid = (w0 + w1) / 2; quad(pts[0], pts[1], w0, mid); quad(pts[1], pts[2], mid, w1); c = T(pts[1]); r = mid / 2 * k; d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=INK)
-        if len(pts) > 3: quad(pts[2], pts[3], 0.108, 0.05)
-    c = T(P["head"]); r = 0.145 * k; d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=INK)
-    b = T((0.62, 2.12)); r = 0.24 * k; d.ellipse((b[0] - r, b[1] - r, b[0] + r, b[1] + r), fill=PAPER, outline=INK, width=int(0.06 * k)); r2 = r * 0.35; d.ellipse((b[0] - r2, b[1] - r2, b[0] + r2, b[1] + r2), fill=INK)
+# python tools/make_icons.py : draws the home-screen icons in the realm look: a floating island in a dusk sky,
+# a thin glowing frame above it and the orb on its way through.
+from PIL import Image, ImageDraw, ImageFilter
+SKY = [(30, 37, 72), (142, 121, 168), (240, 180, 154)]  # skyTop, skyMid, skyLow from realm.js
+TOP, LIP, ROCK, DEEP = (244, 238, 227), (217, 205, 226), (92, 78, 132), (59, 49, 92)
+MINT, ORB, BAND = (111, 242, 207), (255, 231, 163), (208, 138, 42)
+def lerp(a, b, u): return tuple(round(a[i] + (b[i] - a[i]) * u) for i in range(3))
+def icon(size):
+    S = 4; n = size * S; im = Image.new("RGB", (n, n)); d = ImageDraw.Draw(im)
+    for y in range(n):  # the dusk sky
+        u = y / n; d.line([(0, y), (n, y)], fill=lerp(SKY[0], SKY[1], u / 0.6) if u < 0.6 else lerp(SKY[1], SKY[2], (u - 0.6) / 0.4))
+    X = lambda v: v * n
+    # the island: a pale top, a lip, a thick rock body tapering to a point
+    top = [(X(.14), X(.62)), (X(.5), X(.54)), (X(.86), X(.62)), (X(.5), X(.70))]
+    d.polygon([(X(.14), X(.62)), (X(.5), X(.70)), (X(.86), X(.62)), (X(.80), X(.71)), (X(.5), X(.80)), (X(.20), X(.71))], fill=ROCK)
+    d.polygon([(X(.20), X(.71)), (X(.5), X(.80)), (X(.80), X(.71)), (X(.52), X(.97))], fill=DEEP)
+    d.polygon([(X(.14), X(.62)), (X(.5), X(.70)), (X(.86), X(.62)), (X(.86), X(.645)), (X(.5), X(.725)), (X(.14), X(.645))], fill=LIP)
+    d.polygon(top, fill=TOP)
+    # the frame: a thin glowing rectangle standing at the far end
+    glow = Image.new("RGBA", (n, n), (0, 0, 0, 0)); gd = ImageDraw.Draw(glow); fr = (X(.30), X(.16), X(.70), X(.44))
+    gd.rectangle(fr, outline=MINT + (255,), width=max(2, int(X(.035)))); glow = glow.filter(ImageFilter.GaussianBlur(X(.025)))
+    im.paste(glow, (0, 0), glow); d = ImageDraw.Draw(im); d.rectangle(fr, outline=MINT, width=max(2, int(X(.022))))
+    # the orb with its glow and a spin band
+    cx, cy, r = X(.5), X(.36), X(.085)
+    og = Image.new("RGBA", (n, n), (0, 0, 0, 0)); ImageDraw.Draw(og).ellipse((cx - r * 1.9, cy - r * 1.9, cx + r * 1.9, cy + r * 1.9), fill=ORB + (150,))
+    og = og.filter(ImageFilter.GaussianBlur(r * 0.6)); im.paste(og, (0, 0), og); d = ImageDraw.Draw(im)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=ORB); d.arc((cx - r * 0.35, cy - r, cx + r * 0.35, cy + r), 0, 360, fill=BAND, width=max(1, int(r * 0.16)))
     return im.resize((size, size), Image.LANCZOS)
-for s in (180, 192, 512): icon(s, True).save(f"icons/icon-{s}.png")
-icon(32, False).save("icons/icon-32.png")
+for s in (32, 180, 192, 512): icon(s).save(f"icons/icon-{s}.png")
 print("ok")

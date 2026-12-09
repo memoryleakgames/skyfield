@@ -51,5 +51,7 @@
     if (look.edge) { g.strokeStyle = look.edge; g.lineWidth = Math.max(1.5, rr * 0.15); g.beginPath(); g.ellipse(q.x, q.y, maj, rr, ang, 0, 7); g.stroke(); }
     g.globalAlpha = 1;
   }
-  EO.BALL = { spin, sphere, ovoid, rot, norm, cross, add, mul, dot };
+  // Where the ball is t seconds after the kick (60 points a second); before the kick, at start
+  function ballAt(o, t, start) { if (!o) return start; const f = Math.max(0, Math.min(o.pts.length - 1.001, t * 60)), i = Math.floor(f), u = f - i, a = o.pts[i], b = o.pts[Math.min(o.pts.length - 1, i + 1)]; return a.map((v, j) => v + (b[j] - v) * u); }
+  EO.BALL = { at: ballAt, spin, sphere, ovoid, rot, norm, cross, add, mul, dot };
 })();

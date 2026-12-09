@@ -1,6 +1,6 @@
 // The 3D world: vectors, the orbit camera, projection and drawing in meters.
 // Units: meters. x right, y toward the target, z up. The ball always starts at the origin.
-// Everything is drawn in code: flat color fields, chalk lines and pictogram players (figures.js).
+// Everything is drawn in code: the realm look lives in realm.js and ball.js.
 window.EO = window.EO || {};
 (function () {
   "use strict";

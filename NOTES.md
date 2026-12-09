@@ -17,8 +17,9 @@ Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj
   The name and plan are not formally approved yet: the owner went straight to iterating on the look.
 
 ## Looks (9 Dec 2026)
-Two looks, switched on the pause screen and saved as `endless-overtime-look`. Same physics and cameras.
-- **Realm** (`js/realm.js`, the default for the owner's review): the owner asked for "ultra minimal, like a puzzle
+**Realm only** (owner, 9 Dec 2026: liked it on the phone, realm confirmed, poster look removed along with
+`js/draw.js` and `js/figures.js`; they're in git history before this commit). Icons redrawn in the realm look.
+- **Realm** (`js/realm.js`): the owner asked for "ultra minimal, like a puzzle
   realm". The field is a floating stone island over a sea of mist with far islands drifting. Opponents are plain
   blocks that still jump, dive and block. The target is a thin glowing frame in the air (the goal mouth; the
   field goal's scoring window above the bar). A goal makes it burst into square motes with rings racing out; a
@@ -28,8 +29,7 @@ Two looks, switched on the pause screen and saved as `endless-overtime-look`. Sa
   frames, field goal teal to sand with coral frames. The owner named Monument Valley as a mood; nothing is copied
   from it (no architecture, characters or impossible geometry).
   Everything after the kick is worked out from t alone, so replays and scrubbing show bursts exactly.
-- **Poster** (`js/draw.js`): the first look, style F pictogram players.
-Both balls show spin (`js/ball.js`): bands on the ball turn about the real spin axis (curl, backspin, the
+The ball shows spin (`js/ball.js`): bands on the ball turn about the real spin axis (curl, backspin, the
 football's end-over-end tumble), from data the physics stores in `o.spin`.
 
 ## Owner decisions, 9 Dec 2026 (second round)
@@ -37,7 +37,6 @@ football's end-over-end tumble), from data the physics stores in `o.spin`.
   results like "Goal", "Wide", "Saved", "2 tries left"). This departs from the studio's dry-humor tone on purpose.
 - **The frame matches the realm**: soft frosted panels, rounded corners, no hard black outlines, in menus, buttons,
   HUD and on-canvas text. A deliberate exception to the studio brand frame for this game (owner accepted it).
-  The poster look keeps the studio frame.
 - **A miss just resets** for the next try after its short animation (tap to skip). Only a hit gets the replay bar.
 - **Field goal: over the frame is a miss** (top of the frame 9.5 m). Not real football, on purpose.
 - **Path cheat stops at the target's plane.**
@@ -80,7 +79,6 @@ While you aim, the shot is simulated every frame and the first few meters of its
 in the air with shadows on the grass, so curl and height read from any angle.
 Path cheat (pause screen, saved as `endless-overtime-cheat`): draws the ball's whole path while you aim, through
 the wall, keeper and posts, gold if it goes in. Full points anyway, as in Cheat Day. A HUD tag shows it's on.
-Players blend between poses (`smooth()` in `js/figures.js`) instead of snapping.
 Power, the contact pad (curl and height) and "Too much" are Dad Sports' (`power()`, `read()`, `setSpot()`).
 
 Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,
@@ -94,14 +92,14 @@ Keys: Space or R play/pause, `,` and `.` step a frame, S toggles slow motion.
 ## Code
 Plain classic scripts, one namespace `EO`. No build step.
 - `js/world.js`: vectors, the orbit camera, projection with near-plane clipping, ground, chalk, shadows, `aimFrom`.
-- `js/figures.js`: style F poses (wall, keep, run, jump, set, hips) and billboard drawing.
 - `js/sports.js`: layouts, physics (copied from Dad Sports' `kevin.js` and `marcus.js`, in meters, players as
-  capsules instead of painted pixel masks), news lines, miss lines. No DOM, so Node can run it.
-- `js/draw.js`: each sport's field, goal or posts, players and ball, sorted far to near.
+  boxes, the same ones realm.js draws), news lines, miss lines. No DOM, so Node can run it.
+- `js/realm.js`: each sport's island, target, blocks and orb, sorted far to near. `js/ball.js`: `at()` (ball
+  position at time t) and the spinning orb.
 - `js/game.js`: the run, cameras, input, screens. `EO.GAME` is exposed for console testing.
 - `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Mute saved as `endless-overtime-mute`.
 - Taps reach links: only touches on the canvas are prevented (the Dad Sports home-link bug can't happen).
-- `tools/make_icons.py` draws the icons. `mockups/` holds the look and figure review pages.
+- `tools/make_icons.py` draws the icons. `mockups/` holds the early look and figure review pages (history).
 
 ## Tested (9 Dec 2026, built-in browser)
 Desktop 1280x800, phone portrait 375x812, phone landscape 812x375, and the menu at 700x260 (Play visible).
@@ -109,6 +107,13 @@ Free kick and field goal both play through: goal, wall, keeper, wide, over, doin
 Not yet: a real phone (touch pull and two-finger look, iPhone audio), the owner's playtest of difficulty.
 
 ## Next
-1. Owner playtest; settle the name.
-2. The pass (Tony's receiver) and softball batting (Ron's), if both play well.
+1. New sports, all approved by the owner (9 Dec 2026), built realm-first:
+   - Chip shot: land the orb on a small floating island and keep it there (backspin, bounce; the island shrinks,
+     tilts, drifts).
+   - Hoop: drop the orb through a flat ring from above (high arc; the ring moves, shrinks).
+   - Bank shot: bounce off a floating panel into the frame (the most puzzle-like).
+   Suggested, not yet approved: Thread the needle (pass through 2-3 frames in order; curl is the game),
+   ramp roll (roll up a ramp into scoring rings), disc (flattened orb, big curl), knockdown (needs block physics).
+   Batting held back: it's a timing game, close to the time pressure the suite avoids.
+2. Polish pass after the new sports: level transitions, realm sound, a menu that shows each sport, settle the name.
 3. Social card, home card, sitemap, then the repo (ask first).

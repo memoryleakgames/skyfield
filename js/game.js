@@ -159,17 +159,14 @@
   function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
   $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
 
-  // ---------- Looks: the realm (floating island, blocks, glowing frames) or the pictogram poster ----------
-  let art = store.get("look", "realm"); if (art !== "poster") art = "realm";
-  const ART = () => art === "realm" ? EO.REALM : EO.DRAW;
-  function lookLook() { $("lookb").textContent = art === "realm" ? "Look: Realm" : "Look: Poster"; document.body.classList.toggle("realm", art === "realm"); }
-  $("lookb").onclick = () => { art = art === "realm" ? "poster" : "realm"; store.set("look", art); SND.play("click"); lookLook(); }; lookLook();
+  // The look: the realm (floating island, blocks, glowing frames). The poster look was retired on 9 Dec 2026.
+  const ART = () => EO.REALM;
 
   // ---------- Aim guides ----------
   let cheat = store.get("cheat", false);
   function cheatLook() { $("cheat").setAttribute("aria-pressed", cheat); $("cheat").textContent = cheat ? "Path cheat: on" : "Path cheat: off"; $("cheattag").hidden = !cheat; }
   $("cheat").onclick = () => { cheat = !cheat; store.set("cheat", cheat); SND.play("click"); cheatLook(); }; cheatLook();
-  function dot3(p, r, fill, a) { const q = W.project(p); if (!q) return; const g = W.V.ctx, s = Math.max(2.5, q.k * r); g.globalAlpha = a; g.fillStyle = art === "realm" ? "rgba(20,16,40,0.3)" : "#000"; g.beginPath(); g.arc(q.x, q.y, s + 2, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.y, s, 0, 7); g.fill(); g.globalAlpha = 1; }
+  function dot3(p, r, fill, a) { const q = W.project(p); if (!q) return; const g = W.V.ctx, s = Math.max(2.5, q.k * r); g.globalAlpha = a; g.fillStyle = "rgba(20,16,40,0.3)"; g.beginPath(); g.arc(q.x, q.y, s + 2, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.y, s, 0, 7); g.fill(); g.globalAlpha = 1; }
   function arc(o, col) {
     // the first few meters of the real flight, so curl and height show from any camera
     const lim = S.sp.id === "fg" ? 5 : Math.min(6.5, S.L.dist * 0.32), pts = o.pts, keep = [];
@@ -182,16 +179,16 @@
     let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
     const g = W.V.ctx, good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
     const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
-    const out = art === "realm" ? "rgba(20,16,40,0.4)" : "#000"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);
+    const out = "rgba(20,16,40,0.4)"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);
     dot3(o.pts[n - 1], 0.16, col, 1);
   }
 
   // ---------- Drawing the controls (screen pixels) ----------
   const H = () => W.V.H;
-  function text(s, x, y, size, col, align) { if (art === "realm") return soft(s, x, y, size, col, align); const g = W.V.ctx; g.font = "800 " + size + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4.5; g.strokeStyle = "#000"; g.strokeText(s, x, y); g.fillStyle = col || "#fff"; g.fillText(s, x, y); }
+  function text(s, x, y, size, col, align) { return soft(s, x, y, size, col, align); }
   // the realm's text: no outlines, a soft shadow
   function soft(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "600 " + Math.round(size * 0.92) + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(20,16,40,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 1; g.fillStyle = col === "#ffc845" ? "#FFF1C9" : col || "#fff"; g.fillText(s, x, y); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; }
-  const UI = () => art === "realm" ? { pad: "rgba(250,247,240,0.82)", edge: "rgba(43,37,64,0.28)", lw: 1.5, ink: "#2B2540", dot: "#FF8E78", dotEdge: "rgba(43,37,64,0.5)", out: "rgba(20,16,40,0.35)" } : { pad: "#FAF7F0", edge: "#000", lw: 3, ink: "#1E2328", dot: "#e8402a", dotEdge: "#000", out: "#000" };
+  const UI = () => ({ pad: "rgba(250,247,240,0.82)", edge: "rgba(43,37,64,0.28)", lw: 1.5, ink: "#2B2540", dot: "#FF8E78", dotEdge: "rgba(43,37,64,0.5)", out: "rgba(20,16,40,0.35)" });
   function controls(b) {
     const ui = UI();
     const g = W.V.ctx, w = W.V.W, h = W.V.H, small = h < 420;
@@ -203,7 +200,7 @@
     if (!small) text("Look", look.x, look.y - look.r - 12, 13);
     if (S.mode === "ready") {
       // the contact pad: where on the ball you strike it
-      g.fillStyle = art === "realm" ? "rgba(255,231,163,0.9)" : S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = "rgba(255,231,163,0.9)"; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
       g.fillStyle = ui.dot; g.strokeStyle = ui.dotEdge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
       text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
@@ -211,7 +208,7 @@
     if (S.pull) {
       const q = S.pull, v = read(q), col = v.over ? "#ff5a45" : v.p >= 0.98 ? "#ffc845" : "#fff";
       g.strokeStyle = "#fff"; for (const [raw, lw, a] of [[1, 3, 0.8], [0.35, 1.5, 0.4], [0.7, 1.5, 0.4]]) { g.globalAlpha = a; g.lineWidth = lw; g.beginPath(); g.arc(q.x0, q.y0, DEAD + raw * (q.full - DEAD), 0, 7); g.stroke(); }
-      g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[art === "realm" ? 7 : 9, ui.out], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
+      g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[7, ui.out], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
       if (v.ok) {
         // the shot is worked out as you aim: dots follow the start of its real flight through the air, with shadows on the grass
         const o = S.sp.simulate(S.L, { p: v.p, over: v.over, angle: v.angle, sx: S.spot.x, sy: S.spot.y, wild: 0 }, S.T);
@@ -247,7 +244,7 @@
     const dt = Math.min(0.05, (now - then) / 1000 || 0); then = now;
     if (S.L && S.mode !== "menu") {
       if (S.mode !== "pause" && S.mode !== "over") step(dt);
-      const b = EO.DRAW.ballAt(S.o, S.t, startPos()); steer(dt, b); W.eye();
+      const b = EO.BALL.at(S.o, S.t, startPos()); steer(dt, b); W.eye();
       const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
       ART()[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" || S.mode === "result" ? S.T : S.T0 + S.t, sp: S.sp });
       controls(b);
@@ -257,7 +254,7 @@
   // Behind the menu: a slow drone shot of an empty free kick
   function idle(dt) {
     S.T += dt; if (!S.demo) { S.demo = SP.soccer.layout(4, () => 0.6); }
-    S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = art === "realm" ? 0.3 : 0.3; W.cam.d = art === "realm" ? 85 : 22; W.eye();
+    S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = 0.3; W.cam.d = 85; W.eye();
     W.V.ctx.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0); ART().soccer({ L: S.L, o: null, t: 0, T: S.T, sp: S.sp }); S.L = null;
   }
   function size() { W.resize(cv); }
