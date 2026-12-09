@@ -6,8 +6,10 @@ Levels never end and each one turns one dial a notch.
 abandoned VR clay-shooting game has that exact name), Cloud League (owner didn't like it). No game is called Skyfield;
 search results are dominated by the Skyfield Python astronomy library and an iPad astronomy app, so people may need
 "Skyfield game". Saves are now `skyfield-*` (the old `endless-overtime-*` keys are still read as a fallback).
-The folder is still `sports-suite/`: rename it to `skyfield/` when the repo is created (repo and URL `/skyfield/`).
-No GitHub repo yet. Ask the owner before creating one and before every push.
+The local folder is still `sports-suite/` (renaming it to `skyfield/` to match the repo is a to-do; nothing depends on the folder name except the `sports-suite` entry in `.claude/launch.json`).
+**Live since 9 Dec 2026** at https://memoryleakgames.com/skyfield/ (repo `memoryleakgames/skyfield`, Pages from `main` /).
+Pushing to `main` publishes: ask the owner before every push. Link-preview card and home page picture:
+`images/social-card.png` and `images/home-card.png`, rendered from `social/card.html` by `python tools/make_images.py`.
 
 Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj1vRKvwV4 (the arcade bar, tip and analytics are blocked there; fine).
 
