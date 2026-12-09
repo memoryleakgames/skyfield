@@ -240,6 +240,75 @@
     return L.yards + " yards";
   }
 
+  // ================= Hoop (owner, 9 Dec 2026) =================
+  // Drop the orb down through a flat glowing ring floating over a small island. The rim is a thin tube the orb can
+  // bounce off (and rattle in from); going through without touching it is a swish (+1). The ring drawn in realm.js
+  // is this same circle and tube.
+  const HP = { vMin: 6, vMax: 22, drag: 0.006, curve: 0.22, loft: 52, up: 16, down: 20, over: 8, wind: 0.035, roll: 3.2, bounce: 0.3, tube: 0.07 };
+  function hoopLayout(k, rnd) {
+    const dist = Math.min(30, 9 + 1.1 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(8, 0.6 * k) * (0.35 + 0.65 * rnd());
+    const z = 3 + Math.min(4.5, 0.28 * k) + (rnd() - 0.5) * Math.min(2, 0.15 * k), rr = Math.max(0.5, 1.05 - 0.03 * k);
+    const n = k < 3 ? 0 : Math.min(3, 1 + Math.floor((k - 3) / 4)), float = [];
+    for (let i = 0; i < n; i++) { const u = (i + 1) / (n + 1), y = 4 + (dist - 6) * u; float.push({ x: gx * y / dist + (rnd() - 0.5) * 1.2, y, z: 2 + rnd() * 3 + z * 0.4 * u, amp: 0.6 + rnd() * 0.8, per: 2.4 + rnd() * 1.6, ph: rnd() * 6.28 }); }
+    return {
+      sport: "hoop", k, dist, yards: Math.round(dist / 0.9144), gx, z, rr, a: 1.8, h: z - 3.4, home: HOME, float,
+      wind: k >= 5 ? (rnd() < 0.5 ? -1 : 1) * Math.min(12, 2 * (k - 4)) : 0,
+      move: k >= 7 ? { amp: Math.min(2, 0.6 + 0.18 * (k - 7)), per: Math.max(4, 6 - 0.1 * (k - 7)), ph: rnd() * 6.28 } : null
+    };
+  }
+  function hoopSim(L, s, T0) {
+    const v = (HP.vMin + (HP.vMax - HP.vMin) * Math.pow(s.p, 1.1)) * (s.over ? 1.06 : 1);
+    const loft = clamp(HP.loft + (s.sy > 0 ? HP.up : HP.down) * s.sy + (s.over ? HP.over : 0), 20, 75) * D2R;
+    let spin = -s.sx * 0.8 + (s.over ? (s.wild || 0.6) * 1.2 : 0); const spin0 = spin, back = clamp(0.3 + 0.7 * s.sy, -0.3, 1);
+    const gX = t => L.gx + slide(L, T0 + t), gV = t => (gX(t + 0.01) - gX(t - 0.01)) / 0.02;
+    const p = [0, 0, R], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
+    const o = { sport: "hoop", pts: [p.slice()], ev: [{ t: 0, what: "kick", v: s.p * 0.6 }], result: "", when: 0, end: 0, hits: [], hitAt: [], gX, cross: null, bonus: "", rim: null };
+    const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
+    let still = 0, lastRim = -1, peak = 0;
+    for (let i = 1; i <= 9 / DT; i++) {
+      const t = i * DT, gx = gX(t), onPad = onOct(p[0], p[1], padBox(L, gx)), onHome = onOct(p[0], p[1], HOME);
+      const floor = onPad ? L.h : onHome ? 0 : -1e9, vx = onPad ? gV(t) : 0, sp = Math.hypot(u[0], u[1], u[2]), air = p[2] > floor + R + 0.01 || u[2] > 0.2;
+      if (air) { const c = HP.curve * spin; u[0] += (-HP.drag * sp * u[0] + c * u[1] + HP.wind * L.wind) * DT; u[1] += (-HP.drag * sp * u[1] - c * u[0]) * DT; u[2] += (-9.8 - HP.drag * sp * u[2]) * DT; }
+      else { const rx = u[0] - vx, ry = u[1], h = Math.hypot(rx, ry); u[2] = 0; p[2] = floor + R; if (h < 0.12) { u[0] = vx; u[1] = 0; still += DT; } else { const d = Math.min(h, HP.roll * DT); u[0] -= rx / h * d; u[1] -= ry / h * d; still = 0; } }
+      const prev = p.slice(); for (let j = 0; j < 3; j++) p[j] += u[j] * DT; spin *= 1 - 0.3 * DT; peak = Math.max(peak, p[2]);
+      if (p[2] < floor + R && prev[2] >= floor + R - 0.05) { p[2] = floor + R; if (u[2] < -1) { ev(t, "ground", -u[2] / 8); u[2] = -u[2] * HP.bounce; u[0] = vx + (u[0] - vx) * 0.6; u[1] *= 0.6; spin *= 0.4; } else u[2] = 0; }
+      // the rim: a thin tube round the ring's circle
+      { const c = [gx, L.dist, L.z], dx = p[0] - c[0], dy = p[1] - c[1], hd = Math.hypot(dx, dy) || 1e-6, q = [c[0] + dx / hd * L.rr, c[1] + dy / hd * L.rr, c[2]], n = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], d = Math.hypot(n[0], n[1], n[2]);
+        if (d < R + HP.tube) { for (let j = 0; j < 3; j++) n[j] /= d; for (let j = 0; j < 3; j++) p[j] += n[j] * (R + HP.tube - d); const dn = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (dn < 0) { for (let j = 0; j < 3; j++) u[j] = (u[j] - 1.6 * dn * n[j]) * 0.85; if (t - lastRim > 0.08) { ev(t, "post", -dn / 10); lastRim = t; } o.rim = o.rim || { t }; spin *= 0.3; } } }
+      // down through the ring
+      if (!o.cross && prev[2] >= L.z && p[2] < L.z) {
+        const dh = Math.hypot(p[0] - gx, p[1] - L.dist);
+        if (dh < L.rr && u[2] < 0) { o.cross = { t, x: p[0], y: p[1], z: L.z }; if (!o.result) { decide("in", t); if (!o.rim) o.bonus = "Swish"; } }
+      }
+      // floating blocks
+      for (const m of L.float) {
+        if (o.hits.includes(m)) continue; const z = floatZ(m, T0 + t), q = 0.45;
+        if (toBox(p, [m.x, m.y, z], q, q, q, 0) > R) continue;
+        o.hits.push(m); o.hitAt.push({ t, p: p.slice() }); ev(t, "thump", sp / 20);
+        u[1] = -Math.abs(u[1]) * 0.3; u[0] = u[0] * 0.4 + (p[0] >= m.x ? 1 : -1) * 1.2; u[2] = u[2] * 0.3 + (p[2] >= z ? 1.5 : -1); spin = 0; p[1] = Math.min(p[1], m.y - q - R - 0.01);
+      }
+      if (i % 4 === 0) o.pts.push(p.slice());
+      // a miss is settled once the orb is below the ring and heading down, clear of the rim
+      if (!o.result && u[2] < 0 && p[2] < L.z - 0.6) {
+        const along = p[1] - L.dist;
+        decide(o.hits.length ? "block" : peak < L.z + R ? "low" : o.rim ? "rim" : along < -L.rr ? "short" : along > L.rr ? "long" : "wide", t);
+      }
+      if (!o.result && still > 0.25) decide(o.hits.length ? "block" : "low", t);
+      if (o.result && (t > o.when + 1.9 || p[2] < -20)) break;
+    }
+    if (!o.result) decide("short", o.pts.length / 60);
+    o.end = o.when + 1.9; o.spin = { side: spin0, back, stop: o.rim ? o.rim.t : o.hitAt.length ? o.hitAt[0].t : 99 }; o.dir = [Math.sin(s.angle), Math.cos(s.angle)]; return o;
+  }
+  function hoopNews(L, P) {
+    if (!P) return "Hoop";
+    if (L.move && !P.move) return "The hoop drifts";
+    if (L.float.length > P.float.length) return L.float.length === 1 ? "1 floating block" : L.float.length + " floating blocks";
+    if (L.wind && !P.wind) return "Wind";
+    if (L.rr < P.rr - 0.08) return "Smaller hoop";
+    if (L.z > P.z + 0.5) return "Higher";
+    return L.yards + " yards";
+  }
+
   // ================= What changed this level (plain words, owner 9 Dec 2026: no jokes, a calm time passer) =================
   function socNews(L, P) {
     if (!P) return "Free kick";
@@ -259,13 +328,14 @@
     if (Math.abs(L.wind) > Math.abs(P.wind) + 4) return "Stronger wind";
     return L.yards + " yards";
   }
-  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post", off: "Rolled off", long: "Long" };
+  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post", off: "Rolled off", long: "Long", low: "Too low", rim: "Off the rim" };
   function missLine(o) { return MISS[o.result] || "Miss"; }
 
   EO.SPORTS = {
     soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, BOX, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
     fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, rushH, BOX, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" },
-    chip: { id: "chip", name: "Chip shot", layout: chipLayout, simulate: chipSim, news: chipNews, R, ok: r => r === "on", hit: "Landed", floatZ, onOct, target: (L, T) => [L.gx + slide(L, T), L.dist, L.h] }
+    chip: { id: "chip", name: "Chip shot", layout: chipLayout, simulate: chipSim, news: chipNews, R, ok: r => r === "on", hit: "Landed", floatZ, onOct, target: (L, T) => [L.gx + slide(L, T), L.dist, L.h] },
+    hoop: { id: "hoop", name: "Hoop", layout: hoopLayout, simulate: hoopSim, news: hoopNews, R, ok: r => r === "in", hit: "In", floatZ, onOct, TUBE: HP.tube, target: (L, T) => [L.gx + slide(L, T), L.dist, L.z] }
   };
   EO.slide = slide; EO.missLine = missLine;
 })(typeof window !== "undefined" ? window : globalThis);

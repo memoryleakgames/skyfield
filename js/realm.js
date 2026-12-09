@@ -8,6 +8,7 @@
   const PAL = {
     soccer: { skyTop: "#1E2548", skyMid: "#8E79A8", skyLow: "#F0B49A", sun: "#FFE3C4", sea: "#8D7BAA", haze: "#E4D6EA", top: "#F4EEE3", lip: "#D9CDE2", rock: "#5C4E84", deep: "#3B315C", inlay: "#E6DACA", block: "#3A3358", target: "#6FF2CF", deco: "#B7A6CC", decoRock: "#6E5F95" },
     chip: { skyTop: "#2E1B3A", skyMid: "#B9789A", skyLow: "#FFD3A6", sun: "#FFF0D8", sea: "#B48AA8", haze: "#F2DDE8", top: "#F7F1EA", lip: "#EBD5DE", rock: "#7A4F73", deep: "#4E2F4C", inlay: "#EADFD5", block: "#3E2A47", target: "#7FD8FF", deco: "#D5B3C8", decoRock: "#8A6283" },
+    hoop: { skyTop: "#0E1A2E", skyMid: "#2E5A7A", skyLow: "#9BD3D0", sun: "#F2F7FF", sea: "#4F7F93", haze: "#CFE8EA", top: "#EEF3F2", lip: "#CFE0E3", rock: "#3E5D73", deep: "#233A4D", inlay: "#DDE6E6", block: "#1D2E3D", target: "#FFB86B", deco: "#8FB2BF", decoRock: "#4E7286" },
     fg: { skyTop: "#123B55", skyMid: "#6FA6B4", skyLow: "#F5CFA0", sun: "#FFF0CF", sea: "#7FA9A6", haze: "#DCEBE5", top: "#F3F4EC", lip: "#CFE0D8", rock: "#4F7770", deep: "#2F4C48", inlay: "#E0E3D6", block: "#26393F", target: "#FF8E78", deco: "#A9C6BE", decoRock: "#5D857D" }
   };
   const ORB = { fill: "#FFE7A3", band: "#D08A2A", glow: "rgba(255,231,163,0.55)" };
@@ -251,11 +252,11 @@
     return b;
   }
 
-  // ---------- Chip shot ----------
-  // The tee island and a small target island floating ahead; land the orb on it and keep it there
-  function chip(st) {
-    const { L, o, t, T, sp } = st, w = W(), g = w.V.ctx, P = PAL.chip, start = [0, 0, sp.R], b = B().at(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist, Hh = L.h, A = L.a;
-    const ok = o && o.result === "on", done = o && t > o.when, miss = o && !ok && done;
+  // ---------- Two islands: the tee and a small one ahead (chip shot, hoop) ----------
+  // Draws sky, both islands (decorating the small one's top with padTop), wind, motes and the orb's shadow.
+  // Returns the depth-sorted items list with the floating blocks and the orb already in it.
+  function isles(st, P, gx, padTop, windZ, ok) {
+    const { L, o, t, T, sp } = st, w = W(), g = w.V.ctx, b = B().at(o, t, [0, 0, sp.R]), Y = L.dist, Hh = L.h, A = L.a;
     sky(P, T);
     const home = island(L.home.x0, L.home.x1, L.home.y0, L.home.y1, 0, P, 1), pad = island(gx - A, gx + A, Y - A, Y + A, Hh, P, 0.45);
     g.globalAlpha = 0.16; for (const I of [home, pad]) w.poly(I.T.map(p => [p[0] + 6, p[1] + 9, -13.9]), "#140F28"); g.globalAlpha = 1;
@@ -267,12 +268,12 @@
       faces(I.body, I.mid); faces(I.lip, I.mid); w.poly(I.T, P.top);
       for (let i = 0; i < 8; i++) w.line(I.T[i], I.T[(i + 1) % 8], 0.08, "rgba(255,255,255,0.8)");
       if (I === home) { w.chalk([0, 0, 0], [gx * L.home.y1 / Y, L.home.y1, 0], 0.9, P.inlay); w.poly(Array.from({ length: 16 }, (_, i) => [Math.cos(i / 16 * 6.283) * 0.55, Math.sin(i / 16 * 6.283) * 0.55, 0.003]), shade(P.inlay, -0.06)); }
-      else padMarks(P, L, o, t, T, gx, ok && done, miss);
+      else if (padTop) padTop();
     }
-    windSign(P, L, T, gx, Hh + 2.4);
+    windSign(P, L, T, gx, windZ);
     motes(P, L, T);
     // the orb's shadow on whichever stone is under it
-    const under = EO.SPORTS.chip.onOct(b[0], b[1], { x0: gx - A, x1: gx + A, y0: Y - A, y1: Y + A }) ? Hh : EO.SPORTS.chip.onOct(b[0], b[1], L.home) ? 0 : null;
+    const on = EO.SPORTS.chip.onOct, under = on(b[0], b[1], { x0: gx - A, x1: gx + A, y0: Y - A, y1: Y + A }) ? Hh : on(b[0], b[1], L.home) ? 0 : null;
     if (under !== null && b[2] > under - 0.1) w.shadow([b[0], b[1], under + 0.005], sp.R * (1.2 - Math.min(0.6, (b[2] - under) * 0.12)), 0.2);
     const items = [], dir = o && o.dir ? o.dir : [0, 1];
     for (const m of L.float) {
@@ -284,9 +285,40 @@
     const dB = w.depth(b), behindPad = b[2] < Hh - 0.05 && b[1] > Y - A && dB > w.depth([gx, Y, Hh]);
     const behindHome = b[2] < -0.05 && b[1] < L.home.y1 + 0.5 && dB > w.depth([0, (L.home.y0 + L.home.y1) / 2, 0]);
     if (!behindPad && !behindHome) items.push({ d: dB - 0.05, f: () => orb(o, t, b, sp.R, ok, 99, false) });
+    return { items, b };
+  }
+
+  // ---------- Chip shot ----------
+  // The tee island and a small target island floating ahead; land the orb on it and keep it there
+  function chip(st) {
+    const { L, o, t, T } = st, P = PAL.chip, gx = o ? o.gX(t) : L.gx + EO.slide(L, T);
+    const ok = o && o.result === "on", done = o && t > o.when, miss = o && !ok && done;
+    const { items, b } = isles(st, P, gx, () => padMarks(P, L, o, t, T, gx, ok && done, miss), L.h + 2.4, ok);
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     if (ok) burst(at(o, o.when), t - o.when, [P.target, ORB.fill, "#FFFFFF"]);
     if (miss && !o.hits.length) puff(at(o, o.when), t - o.when);
+    return b;
+  }
+
+  // ---------- Hoop ----------
+  // A flat glowing ring floating over a small island: drop the orb down through it. The ring is the physics' circle.
+  function hoop(st) {
+    const { L, o, t, T, sp } = st, w = W(), g = w.V.ctx, P = PAL.hoop, gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist, Z = L.z, rr = L.rr;
+    const ok = o && o.result === "in", done = o && t > o.when, miss = o && !ok && done, u = done ? t - o.when : -1;
+    const ringPts = (r, z, n) => Array.from({ length: n }, (_, i) => [gx + Math.cos(i / n * 6.283) * r, Y + Math.sin(i / n * 6.283) * r, z]);
+    // a soft shadow of the ring on the island below, so you can judge where it is
+    const { items, b } = isles(st, P, gx, () => { g.globalAlpha = 0.14; w.poly(ringPts(rr + 0.07, L.h + 0.005, 32), "#0A1420"); w.poly(ringPts(rr - 0.07, L.h + 0.006, 32), P.top); g.globalAlpha = 1; }, Z + 1.6, ok);
+    let col = P.target, lw = sp.TUBE * 2, glow = 0.1 + 0.04 * Math.sin(T * 2.4);
+    if (ok && done) { col = mixc("#FFFFFF", P.target, Math.min(1, u * 2.5)); lw += 0.1 * Math.exp(-u * 5); glow = 0.45 * Math.exp(-u * 3) + 0.12; }
+    if (miss) { col = mixc(P.target, "#8C8A9E", Math.min(1, u * 2.2)); glow = 0.04; }
+    const C = ringPts(rr, Z, 40), dc = w.depth([gx, Y, Z]);
+    const half = (far) => () => { for (let i = 0; i < 40; i++) { const a = C[i], c = C[(i + 1) % 40], m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, Z]; if ((w.depth(m) > dc) !== far) continue; w.line(a, c, lw * 1.8, "rgba(10,20,32,0.5)"); w.line(a, c, lw, col); } };
+    items.push({ d: dc + rr * 0.5, f: () => { g.globalAlpha = glow; w.poly(C, P.target); g.globalAlpha = 1; half(true)(); } });
+    items.push({ d: dc - rr * 0.5, f: half(false) });
+    if (ok && done) for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const Q = ringPts(rr * (1 + v * 1.6), Z, 40); items.push({ d: dc - rr, f: () => { g.globalAlpha = 1 - v / 1.1; for (let i = 0; i < 40; i++) w.line(Q[i], Q[(i + 1) % 40], 0.06, P.target); g.globalAlpha = 1; } }); }
+    items.sort((p, q) => q.d - p.d).forEach(i => i.f());
+    if (ok && o.cross) burst([o.cross.x, o.cross.y, Z], t - o.cross.t, [P.target, ORB.fill, "#FFFFFF"]);
+    if (miss && !o.hits.length) puff(at(o, o.when), u);
     return b;
   }
   // The target marks on the small island: a glowing ring just inside its edge and a small center spot (+1).
@@ -305,5 +337,5 @@
     if (ok) for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const Q = oct(0.86 + v * 1.4); g.globalAlpha = 1 - v / 1.1; for (let i = 0; i < 8; i++) w.line(Q[i], Q[(i + 1) % 8], 0.06, P.target); g.globalAlpha = 1; }
   }
 
-  EO.REALM = { soccer, fg, chip, PAL };
+  EO.REALM = { soccer, fg, chip, hoop, PAL };
 })();

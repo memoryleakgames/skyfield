@@ -65,12 +65,25 @@ long or wide all drop into the mist. Resting in the small center circle is "Cent
   the island drifts from k7, and a drifting island carries a resting ball with it.
 - The islands are octagons, and the physics uses exactly the octagon `island()` draws (`onOct`).
 - Checked with a fine power/aim/timing search (`scratchpad`, not kept): every level is makeable, including k24.
-- Main event now cycles free kick, field goal, chip shot. Warm-up button on the menu. Dusk-rose palette with a sky-blue
+- Dusk-rose palette with a sky-blue
   target ring. The path cheat stops at the first touchdown (or where a miss is decided).
 - Once the orb drops below an island's top on its far side, it isn't drawn (owner: disappearing is fine).
 
+## Hoop (fourth sport, built 9 Dec 2026)
+Drop the orb down through a flat glowing ring floating above a small island. The rim is a thin tube (0.07 m) the orb
+bounces off and can rattle in from; through without touching it is "Swish +1". Misses: Too low, Short, Long, Wide,
+Off the rim, Blocked. Moonlit blue palette with an amber ring; the ring's soft shadow on the island below helps you
+judge where it is.
+- Levels (`hoopLayout`): 10 to 33 yards; the ring rises from 3 m to about 7.5 m and shrinks from 1.05 m to 0.5 m
+  radius; floating blocks from k3, wind from k5 (max 12 mph), the ring drifts from k7.
+- Physics shares the chip shot's islands and blocks; the drawing shares `isles()` in realm.js.
+- Standard camera is solved once per level and screen shape (`hoopCam()` in game.js): ball near the bottom, ring
+  near the top, seen from a little above. At long range on a narrow phone the ring is small; Look zooms.
+- Fine power/aim/timing search: every level makeable (k24 about as hard as the chip shot's k24).
+
 ## How it plays
-- Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
+- One sport per run (owner, 9 Dec 2026): the menu has a button per sport and each run is endless levels of that
+  sport. No mixed main event. Each sport has its own best (`endless-overtime-best`, keyed by sport id).
 - Three tries per run; the third miss ends it.
 - Score: 1 per level, +1 for a top-corner goal or a field goal down the middle.
 - Difficulty per sport (k = how many times you've seen that sport), in `layout()` in `js/sports.js`:
@@ -125,7 +138,6 @@ Not yet: a real phone (touch pull and two-finger look, iPhone audio), the owner'
 
 ## Next
 1. New sports, all approved by the owner (9 Dec 2026), built realm-first (chip shot done, see above):
-   - Hoop: drop the orb through a flat ring from above (high arc; the ring moves, shrinks).
    - Bank shot: bounce off a floating panel into the frame (the most puzzle-like).
    Suggested, not yet approved: Thread the needle (pass through 2-3 frames in order; curl is the game),
    ramp roll (roll up a ramp into scoring rings), disc (flattened orb, big curl), knockdown (needs block physics).

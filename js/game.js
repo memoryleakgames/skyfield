@@ -7,14 +7,15 @@
   const store = { get(k, d) { try { const v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("endless-overtime-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
   // ---------- The run ----------
-  const MODES = { mix: { name: "Main event", sports: ["soccer", "fg", "chip"] }, soccer: { name: "Free kick warm-up", sports: ["soccer"] }, fg: { name: "Field goal warm-up", sports: ["fg"] }, chip: { name: "Chip shot warm-up", sports: ["chip"] } };
+  // One sport per run, chosen on the menu (owner, 9 Dec 2026); each keeps its own best
+  const MODES = { soccer: { name: "Free kick", sports: ["soccer"] }, fg: { name: "Field goal", sports: ["fg"] }, chip: { name: "Chip shot", sports: ["chip"] }, hoop: { name: "Hoop", sports: ["hoop"] } };
   const S = { mode: "menu", run: null, L: null, sp: null, o: null, t: 0, T: 0, T0: 0, spot: { x: 0, y: 0.1 }, pull: null, msg: "", sub: "", tip: "", news: "", newsT: 0, best: store.get("best", {}) };
   function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; startLevel(); show(null); }
   function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
   function rnd() { return Math.random(); }
   function startLevel() {
     const r = S.run, { id, k } = levelOf(r, r.level), sp = SP[id], prev = r.made[id];
-    S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : id === "chip" ? 0.4 : 0.1 };
+    S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : id === "chip" || id === "hoop" ? 0.4 : 0.1 };
     S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back and release" : "";
     $("after").hidden = true; hud(); SND.setWind(S.L.wind); placeManual();
   }
@@ -59,9 +60,25 @@
       case "target": return { t: [G[0] * 0.4, G[1] * 0.4, 1.2], yaw: yaw + Math.PI - 0.3, pitch: 0.16, d: d * 0.6 + Math.max(8, fit(12)) };
       case "drone": return fly ? { t: [clamp(b[0], G[0] - 12, G[0] + 12), clamp(b[1], 0, G[1] + 4), Math.min(b[2] * 0.5, 4)], yaw, pitch: fg ? 0.4 : 0.55, d: fg ? 20 : 15, rate: 3 } : { t: [G[0] * 0.5, G[1] * 0.5, fg ? 3 : 0], yaw, pitch: fg ? 0.42 : 0.62, d: Math.max(d * 0.75 + 12, fit(d * 0.5 + 10)) };
       case "manual": return null;
-      default: if (S.sp.id === "chip") return { t: at(Math.min(9, d * 0.42), 1 + Math.max(0, S.L.h) * 0.5 + (fly ? Math.max(0, Math.min(b[2], 12) - 3) * 0.3 : 0)), yaw, pitch: 0.24, d: Math.max(13, d * 0.42) };
+      default: if (S.sp.id === "hoop") { const c = hoopCam(); return { t: at(c.u, c.z + (fly ? Math.max(0, Math.min(b[2], 14) - S.L.z) * 0.3 : 0)), yaw, pitch: c.pitch, d: c.d }; }
+        if (S.sp.id === "chip") return { t: at(Math.min(9, d * 0.42), 1 + Math.max(0, S.L.h) * 0.5 + (fly ? Math.max(0, Math.min(b[2], 12) - 3) * 0.3 : 0)), yaw, pitch: 0.24, d: Math.max(13, d * 0.42) };
         return S.sp.id === "fg" ? { t: at(8, 1.8 + (fly ? Math.max(0, Math.min(b[2], 16) - 3) * 0.55 : 0)), yaw, pitch: 0.06, d: 16 } : { t: at(Math.min(6.5, d * 0.35), 0.6), yaw, pitch: 0.13, d: 10.5 };
     }
+  }
+  // Hoop's Standard camera: worked out once per level and screen shape, so the ball sits near the bottom of the
+  // screen and the ring near the top, seen a little from above (you look down into it)
+  let hoopC = null;
+  function hoopCam() {
+    const L = S.L, key = L.dist + "," + L.gx + "," + L.z + "," + W.V.W + "x" + W.V.H; if (hoopC && hoopC.key === key) return hoopC.c;
+    const d = Math.hypot(L.gx, L.dist), dir = [L.gx / d, L.dist / d], yaw = Math.atan2(L.gx, L.dist), keep = { t: W.cam.t.slice(), yaw: W.cam.yaw, pitch: W.cam.pitch, d: W.cam.d }, E = W.V.E; let best = null;
+    for (const tf of [0.2, 0.3, 0.4, 0.5]) for (const zf of [0.3, 0.5, 0.7, 0.9]) for (const pitch of [0.2, 0.28, 0.36, 0.44, 0.52]) for (const dd of [12, 15, 18, 22, 27, 32]) {
+      const u = d * tf; W.cam.t = [dir[0] * u, dir[1] * u, L.z * zf]; W.cam.yaw = yaw; W.cam.pitch = pitch; W.cam.d = dd; W.eye();
+      const qb = W.project([0, 0, 0.2]), qf = W.project([L.gx + dir[0] * L.rr, L.dist + dir[1] * L.rr, L.z]), qn = W.project([L.gx - dir[0] * L.rr, L.dist - dir[1] * L.rr, L.z]); if (!qb || !qf || !qn) continue;
+      const H = W.V.H, by = qb.y / H, ry = (qf.y + qn.y) / 2 / H, open = (qn.y - qf.y) / H;
+      const sc = Math.abs(by - 0.8) * 2 + Math.abs(ry - 0.3) - Math.min(open, 0.04) * 6 + dd * 0.004;
+      if (!best || sc < best.sc) best = { sc, c: { u, z: L.z * zf, pitch, d: dd } };
+    }
+    Object.assign(W.cam, keep); W.V.E = E; hoopC = { key, c: best.c }; return best.c;
   }
   function placeManual() { if (camMode !== "manual" || !S.L) return; const { G, yaw } = line(); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.8]; W.cam.yaw = yaw + MAN.dy; W.cam.pitch = MAN.pitch; W.cam.d = MAN.d; }
   function toManual() { if (camMode === "manual") return; camMode = "manual"; store.set("cam", camMode); camLabel(); }
@@ -157,10 +174,7 @@
   S.rate = 1; S.paused = false;
   $("time").addEventListener("input", e => scrubTo(e.target.value / 1000));
   $("slow").onclick = () => { S.rate = S.rate < 1 ? 1 : 0.25; SND.play("click"); scrubLook(); };
-  $("play").onclick = () => { SND.unlock(); SND.play("click"); newRun("mix"); };
-  $("w-soccer").onclick = () => { SND.unlock(); SND.play("click"); newRun("soccer"); };
-  $("w-fg").onclick = () => { SND.unlock(); SND.play("click"); newRun("fg"); };
-  $("w-chip").onclick = () => { SND.unlock(); SND.play("click"); newRun("chip"); };
+  for (const b of document.querySelectorAll("#menu .sport")) b.onclick = () => { SND.unlock(); SND.play("click"); newRun(b.dataset.kind); };
   $("again").onclick = () => { SND.play("click"); newRun(S.run.kind); };
   $("tomenu").onclick = menu; $("quit").onclick = menu;
   $("resume").onclick = () => { S.mode = S.was || "ready"; show(null); };
@@ -186,7 +200,7 @@
   }
   function path(o) {
     // the cheat: the ball's whole path, wall, keeper and posts included. Gold means it goes in.
-    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = S.sp.id === "chip" ? Math.ceil((o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
+    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = S.sp.id === "hoop" ? Math.ceil((o.cross ? o.cross.t : o.rim ? o.rim.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : S.sp.id === "chip" ? Math.ceil((o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
     const g = W.V.ctx, good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
     const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
     const out = "rgba(20,16,40,0.4)"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);
