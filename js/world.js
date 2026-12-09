@@ -49,7 +49,7 @@ window.EO = window.EO || {};
   }
   // A soft flat shadow on the grass under p, r meters across
   function shadow(p, r, a) {
-    const c = project([p[0], p[1], 0]); if (!c) return; const g = V.ctx, squash = clamp(Math.abs(V.E.f[2]) * 1.2, 0.14, 1);
+    const c = project([p[0], p[1], p[2] || 0]); if (!c) return; const g = V.ctx, squash = clamp(Math.abs(V.E.f[2]) * 1.2, 0.14, 1);
     g.globalAlpha = a === undefined ? 0.2 : a; g.fillStyle = "#000"; g.beginPath(); g.ellipse(c.x, c.y, r * c.k, r * c.k * squash, 0, 0, 7); g.fill(); g.globalAlpha = 1;
   }
 

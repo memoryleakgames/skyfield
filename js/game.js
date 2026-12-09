@@ -7,14 +7,14 @@
   const store = { get(k, d) { try { const v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("endless-overtime-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
   // ---------- The run ----------
-  const MODES = { mix: { name: "Main event", sports: ["soccer", "fg"] }, soccer: { name: "Free kick warm-up", sports: ["soccer"] }, fg: { name: "Field goal warm-up", sports: ["fg"] } };
+  const MODES = { mix: { name: "Main event", sports: ["soccer", "fg", "chip"] }, soccer: { name: "Free kick warm-up", sports: ["soccer"] }, fg: { name: "Field goal warm-up", sports: ["fg"] }, chip: { name: "Chip shot warm-up", sports: ["chip"] } };
   const S = { mode: "menu", run: null, L: null, sp: null, o: null, t: 0, T: 0, T0: 0, spot: { x: 0, y: 0.1 }, pull: null, msg: "", sub: "", tip: "", news: "", newsT: 0, best: store.get("best", {}) };
   function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; startLevel(); show(null); }
   function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
   function rnd() { return Math.random(); }
   function startLevel() {
     const r = S.run, { id, k } = levelOf(r, r.level), sp = SP[id], prev = r.made[id];
-    S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : 0.1 };
+    S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : id === "chip" ? 0.4 : 0.1 };
     S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back and release" : "";
     $("after").hidden = true; hud(); SND.setWind(S.L.wind); placeManual();
   }
@@ -40,7 +40,7 @@
   function hud() {
     const r = S.run; if (!r) return; const L = S.L;
     $("lvl").textContent = "Level " + r.level; $("score").textContent = r.score;
-    let what = S.sp.name; if (S.sp.id === "fg") what += " · " + L.yards + " yards"; what += L.wind ? " · Wind " + Math.abs(L.wind) + " mph " + (L.wind < 0 ? "←" : "→") : " · No wind"; $("what").textContent = what;
+    let what = S.sp.name; if (S.sp.id !== "soccer") what += " · " + L.yards + " yards"; what += L.wind ? " · Wind " + Math.abs(L.wind) + " mph " + (L.wind < 0 ? "←" : "→") : " · No wind"; $("what").textContent = what;
     $("tries").textContent = ""; for (let i = 0; i < 3; i++) { const s = document.createElement("i"); if (i >= r.left) s.className = "used"; $("tries").append(s); } $("tries").setAttribute("aria-label", r.left + " tries left");
   }
 
@@ -59,7 +59,8 @@
       case "target": return { t: [G[0] * 0.4, G[1] * 0.4, 1.2], yaw: yaw + Math.PI - 0.3, pitch: 0.16, d: d * 0.6 + Math.max(8, fit(12)) };
       case "drone": return fly ? { t: [clamp(b[0], G[0] - 12, G[0] + 12), clamp(b[1], 0, G[1] + 4), Math.min(b[2] * 0.5, 4)], yaw, pitch: fg ? 0.4 : 0.55, d: fg ? 20 : 15, rate: 3 } : { t: [G[0] * 0.5, G[1] * 0.5, fg ? 3 : 0], yaw, pitch: fg ? 0.42 : 0.62, d: Math.max(d * 0.75 + 12, fit(d * 0.5 + 10)) };
       case "manual": return null;
-      default: return S.sp.id === "fg" ? { t: at(8, 1.8 + (fly ? Math.max(0, Math.min(b[2], 16) - 3) * 0.55 : 0)), yaw, pitch: 0.06, d: 16 } : { t: at(Math.min(6.5, d * 0.35), 0.6), yaw, pitch: 0.13, d: 10.5 };
+      default: if (S.sp.id === "chip") return { t: at(Math.min(9, d * 0.42), 1 + Math.max(0, S.L.h) * 0.5 + (fly ? Math.max(0, Math.min(b[2], 12) - 3) * 0.3 : 0)), yaw, pitch: 0.24, d: Math.max(13, d * 0.42) };
+        return S.sp.id === "fg" ? { t: at(8, 1.8 + (fly ? Math.max(0, Math.min(b[2], 16) - 3) * 0.55 : 0)), yaw, pitch: 0.06, d: 16 } : { t: at(Math.min(6.5, d * 0.35), 0.6), yaw, pitch: 0.13, d: 10.5 };
     }
   }
   function placeManual() { if (camMode !== "manual" || !S.L) return; const { G, yaw } = line(); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.8]; W.cam.yaw = yaw + MAN.dy; W.cam.pitch = MAN.pitch; W.cam.d = MAN.d; }
@@ -151,6 +152,7 @@
   $("play").onclick = () => { SND.unlock(); SND.play("click"); newRun("mix"); };
   $("w-soccer").onclick = () => { SND.unlock(); SND.play("click"); newRun("soccer"); };
   $("w-fg").onclick = () => { SND.unlock(); SND.play("click"); newRun("fg"); };
+  $("w-chip").onclick = () => { SND.unlock(); SND.play("click"); newRun("chip"); };
   $("again").onclick = () => { SND.play("click"); newRun(S.run.kind); };
   $("tomenu").onclick = menu; $("quit").onclick = menu;
   $("resume").onclick = () => { S.mode = S.was || "ready"; show(null); };
@@ -176,7 +178,7 @@
   }
   function path(o) {
     // the cheat: the ball's whole path, wall, keeper and posts included. Gold means it goes in.
-    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
+    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = S.sp.id === "chip" ? Math.ceil((o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
     const g = W.V.ctx, good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
     const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
     const out = "rgba(20,16,40,0.4)"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);

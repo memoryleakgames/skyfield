@@ -56,6 +56,19 @@ football's end-over-end tumble), from data the physics stores in `o.spin`.
 - **No freeze**: a shot runs to `o.end` (1.9 s after the result) so the burst and every reaction finish, then holds
   there; the sky, wind and pennants keep moving on the result screen. A miss resets 1.6 s after the result.
 
+## Chip shot (third sport, built 9 Dec 2026)
+Land the orb on a small floating island and keep it there. The pad's height also sets backspin: strike it high for a
+high, soft chip that checks up (backspin kills the first hop), low for a running shot. Rolling off the edge, short,
+long or wide all drop into the mist. Resting in the small center circle is "Center +1".
+- Levels (`chipLayout`): 14 to 42 yards; the island shrinks from 3.4 m to 2 m half-width; from level 3 (k2) it sits
+  higher or lower than the tee; floating blocks bob in the way from k3 (up to 3); wind from k5 (max 12 mph);
+  the island drifts from k7, and a drifting island carries a resting ball with it.
+- The islands are octagons, and the physics uses exactly the octagon `island()` draws (`onOct`).
+- Checked with a fine power/aim/timing search (`scratchpad`, not kept): every level is makeable, including k24.
+- Main event now cycles free kick, field goal, chip shot. Warm-up button on the menu. Dusk-rose palette with a sky-blue
+  target ring. The path cheat stops at the first touchdown (or where a miss is decided).
+- Known: when the orb falls off the far side of the target island it is still drawn in front of the rock.
+
 ## How it plays
 - Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
 - Three tries per run; the third miss ends it.
@@ -107,9 +120,7 @@ Free kick and field goal both play through: goal, wall, keeper, wide, over, doin
 Not yet: a real phone (touch pull and two-finger look, iPhone audio), the owner's playtest of difficulty.
 
 ## Next
-1. New sports, all approved by the owner (9 Dec 2026), built realm-first:
-   - Chip shot: land the orb on a small floating island and keep it there (backspin, bounce; the island shrinks,
-     tilts, drifts).
+1. New sports, all approved by the owner (9 Dec 2026), built realm-first (chip shot done, see above):
    - Hoop: drop the orb through a flat ring from above (high arc; the ring moves, shrinks).
    - Bank shot: bounce off a floating panel into the frame (the most puzzle-like).
    Suggested, not yet approved: Thread the needle (pass through 2-3 frames in order; curl is the game),

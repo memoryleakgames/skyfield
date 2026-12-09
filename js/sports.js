@@ -156,6 +156,90 @@
     o.end = o.when + 1.9; spinInfo(o, s, spin0); return o;
   }
 
+  // ================= Chip shot (owner, 9 Dec 2026) =================
+  // Land the orb on a small floating island and keep it there. Backspin (striking it high on the pad) makes it check
+  // up when it lands; a low strike runs. Rolling off the edge is a miss. The islands are octagons: the same shape is
+  // drawn in realm.js (island() with its default chamfer), so the ball rests exactly where the stone is.
+  const CH = { vMin: 7, vMax: 26, drag: 0.006, curve: 0.22, loft: 34, up: 22, down: 18, over: 8, wind: 0.035, roll: 3.2, bounce: 0.3 };
+  // Is (x, y) on top of an octagonal island spanning x0..x1, y0..y1? Chamfer as island() draws it.
+  function onOct(x, y, b) {
+    if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return false; const ch = Math.min(3, (b.x1 - b.x0) * 0.2, (b.y1 - b.y0) * 0.2);
+    return x - b.x0 + (y - b.y0) >= ch && b.x1 - x + (y - b.y0) >= ch && x - b.x0 + (b.y1 - y) >= ch && b.x1 - x + (b.y1 - y) >= ch;
+  }
+  const HOME = { x0: -9, x1: 9, y0: -9, y1: 4 };
+  const padBox = (L, x) => ({ x0: x - L.a, x1: x + L.a, y0: L.dist - L.a, y1: L.dist + L.a });
+  function chipLayout(k, rnd) {
+    const dist = Math.min(38, 13 + 1.3 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(10, 0.7 * k) * (0.35 + 0.65 * rnd());
+    const a = Math.max(2, 3.4 - 0.08 * k), h = k < 2 ? 0 : Math.round((rnd() - 0.45) * Math.min(7, 1 + 0.45 * k) * 2) / 2;
+    const n = k < 3 ? 0 : Math.min(3, 1 + Math.floor((k - 3) / 4)), float = [];
+    for (let i = 0; i < n; i++) { const u = (i + 1) / (n + 1), y = 5 + (dist - a - 7) * u; float.push({ x: gx * y / dist + (rnd() - 0.5) * 1.2, y, z: 1.4 + rnd() * 2.6 + Math.max(0, h) * u, amp: 0.6 + rnd() * 0.8, per: 2.4 + rnd() * 1.6, ph: rnd() * 6.28 }); }
+    return {
+      sport: "chip", k, dist, yards: Math.round(dist / 0.9144), gx, a, h, home: HOME, float,
+      wind: k >= 5 ? (rnd() < 0.5 ? -1 : 1) * Math.min(12, 2 * (k - 4)) : 0,
+      move: k >= 7 ? { amp: Math.min(2.5, 0.8 + 0.2 * (k - 7)), per: Math.max(4, 6 - 0.1 * (k - 7)), ph: rnd() * 6.28 } : null
+    };
+  }
+  const floatZ = (m, T) => m.z + m.amp * Math.sin(T * 2 * Math.PI / m.per + m.ph);
+  function chipSim(L, s, T0) {
+    const v = (CH.vMin + (CH.vMax - CH.vMin) * Math.pow(s.p, 1.1)) * (s.over ? 1.06 : 1);
+    const loft = clamp(CH.loft + (s.sy > 0 ? CH.up : CH.down) * s.sy + (s.over ? CH.over : 0), 12, 62) * D2R;
+    let spin = -s.sx * 0.8 + (s.over ? (s.wild || 0.6) * 1.2 : 0); const spin0 = spin, back = clamp(0.3 + 0.7 * s.sy, -0.3, 1);
+    const gX = t => L.gx + slide(L, T0 + t), gV = t => (gX(t + 0.01) - gX(t - 0.01)) / 0.02;
+    const p = [0, 0, R], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
+    const o = { sport: "chip", pts: [p.slice()], ev: [{ t: 0, what: "kick", v: s.p * 0.6 }], result: "", when: 0, end: 0, hits: [], hitAt: [], gX, cross: null, bonus: "", land: null, rest: null, touched: false };
+    const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
+    let bounces = 0, still = 0;
+    for (let i = 1; i <= 9 / DT; i++) {
+      const t = i * DT, gx = gX(t), pad = padBox(L, gx), onPad = onOct(p[0], p[1], pad), onHome = onOct(p[0], p[1], HOME);
+      const floor = onPad ? L.h : onHome ? 0 : -1e9, vx = onPad ? gV(t) : 0, sp = Math.hypot(u[0], u[1], u[2]);
+      const air = p[2] > floor + R + 0.01 || u[2] > 0.2;
+      if (air) {
+        const c = CH.curve * spin; u[0] += (-CH.drag * sp * u[0] + c * u[1] + CH.wind * L.wind) * DT; u[1] += (-CH.drag * sp * u[1] - c * u[0]) * DT; u[2] += (-9.8 - CH.drag * sp * u[2]) * DT;
+      } else {
+        // rolling: friction on the speed relative to the ground under it (a drifting island carries the ball)
+        const rx = u[0] - vx, ry = u[1], h = Math.hypot(rx, ry); u[2] = 0; p[2] = floor + R;
+        if (h < 0.12) { u[0] = vx; u[1] = 0; still += DT; } else { const d = Math.min(h, CH.roll * DT); u[0] -= rx / h * d; u[1] -= ry / h * d; still = 0; }
+      }
+      const zPrev = p[2]; for (let j = 0; j < 3; j++) p[j] += u[j] * DT; spin *= 1 - 0.3 * DT;
+      // landing on stone: bounce, and backspin bites on the first one
+      if (p[2] < floor + R && zPrev >= floor + R - 0.05) {
+        p[2] = floor + R;
+        if (u[2] < -1) {
+          const vz = -u[2]; ev(t, "ground", vz / 8); u[2] = vz * CH.bounce * (bounces ? 0.8 : 1 - 0.45 * Math.max(0, back)); // backspin kills the first hop
+          const keep = bounces ? 0.8 : clamp(0.78 - 0.55 * back, -0.25, 0.85); u[0] = vx + (u[0] - vx) * keep; u[1] *= keep; spin *= 0.4; bounces++;
+          if (onPad) { o.touched = true; if (!o.land) o.land = { t, p: p.slice() }; }
+        } else u[2] = 0;
+      }
+      // floating blocks
+      for (const m of L.float) {
+        if (o.hits.includes(m)) continue; const z = floatZ(m, T0 + t), q = 0.45;
+        if (toBox(p, [m.x, m.y, z], q, q, q, 0) > R) continue;
+        o.hits.push(m); o.hitAt.push({ t, p: p.slice() }); ev(t, "thump", sp / 20);
+        u[1] = -Math.abs(u[1]) * 0.3; u[0] = u[0] * 0.4 + (p[0] >= m.x ? 1 : -1) * 1.2; u[2] = u[2] * 0.3 + (p[2] >= z ? 1.5 : -1); spin = 0; p[1] = Math.min(p[1], m.y - q - R - 0.01);
+      }
+      if (i % 4 === 0) o.pts.push(p.slice());
+      // resting on the island: done
+      if (!o.result && still > 0.25 && onPad) { o.rest = { t, x: p[0] - gx, y: p[1] - L.dist }; decide("on", t); if (Math.hypot(o.rest.x, o.rest.y) < L.a * 0.3) o.bonus = "Center"; }
+      if (!o.result && still > 0.25 && onHome) decide("short", t);
+      // falling past the island's edge into the mist
+      if (!o.result && p[2] < Math.min(0, L.h) - 1.2) {
+        decide(o.hits.length ? "block" : o.touched ? "off" : p[1] < L.dist - L.a ? "short" : p[1] > L.dist + L.a ? "long" : "wide", t);
+      }
+      if (o.result && t > o.when + 1.9) break;
+    }
+    if (!o.result) decide("short", o.pts.length / 60);
+    o.end = o.when + 1.9; o.spin = { side: spin0, back, stop: o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : 99 }; o.dir = [Math.sin(s.angle), Math.cos(s.angle)]; return o;
+  }
+  function chipNews(L, P) {
+    if (!P) return "Chip shot";
+    if (L.move && !P.move) return "The island drifts";
+    if (L.float.length > P.float.length) return L.float.length === 1 ? "1 floating block" : L.float.length + " floating blocks";
+    if (L.wind && !P.wind) return "Wind";
+    if (L.h > 0.4 && P.h <= 0.4) return "Higher";
+    if (L.a < P.a - 0.2 && L.k % 2 === 0) return "Smaller island";
+    return L.yards + " yards";
+  }
+
   // ================= What changed this level (plain words, owner 9 Dec 2026: no jokes, a calm time passer) =================
   function socNews(L, P) {
     if (!P) return "Free kick";
@@ -175,12 +259,13 @@
     if (Math.abs(L.wind) > Math.abs(P.wind) + 4) return "Stronger wind";
     return L.yards + " yards";
   }
-  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post" };
+  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post", off: "Rolled off", long: "Long" };
   function missLine(o) { return MISS[o.result] || "Miss"; }
 
   EO.SPORTS = {
     soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, BOX, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
-    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, rushH, BOX, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" }
+    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, rushH, BOX, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" },
+    chip: { id: "chip", name: "Chip shot", layout: chipLayout, simulate: chipSim, news: chipNews, R, ok: r => r === "on", hit: "Landed", floatZ, onOct, target: (L, T) => [L.gx + slide(L, T), L.dist, L.h] }
   };
   EO.slide = slide; EO.missLine = missLine;
 })(typeof window !== "undefined" ? window : globalThis);
