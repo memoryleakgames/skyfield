@@ -158,6 +158,12 @@
   function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
   $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
 
+  // ---------- Looks: the realm (floating island, blocks, glowing frames) or the pictogram poster ----------
+  let art = store.get("look", "realm"); if (art !== "poster") art = "realm";
+  const ART = () => art === "realm" ? EO.REALM : EO.DRAW;
+  function lookLook() { $("lookb").textContent = art === "realm" ? "Look: Realm" : "Look: Poster"; document.body.classList.toggle("realm", art === "realm"); }
+  $("lookb").onclick = () => { art = art === "realm" ? "poster" : "realm"; store.set("look", art); SND.play("click"); lookLook(); }; lookLook();
+
   // ---------- Aim guides ----------
   let cheat = store.get("cheat", false);
   function cheatLook() { $("cheat").setAttribute("aria-pressed", cheat); $("cheat").textContent = cheat ? "Path cheat: on" : "Path cheat: off"; $("cheattag").hidden = !cheat; }
@@ -191,7 +197,7 @@
     if (!small) text("Look", look.x, look.y - look.r - 12, 13);
     if (S.mode === "ready") {
       // the contact pad: where on the ball you strike it
-      g.fillStyle = S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = art === "realm" ? "#FFE7A3" : S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
       g.fillStyle = "#e8402a"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
       text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
@@ -236,7 +242,7 @@
       if (S.mode !== "pause" && S.mode !== "over") step(dt);
       const b = EO.DRAW.ballAt(S.o, S.t, startPos()); steer(dt, b); W.eye();
       const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
-      EO.DRAW[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" ? S.T : S.T0 + S.t, sp: S.sp });
+      ART()[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" ? S.T : S.T0 + S.t, sp: S.sp });
       controls(b);
     } else idle(dt);
     requestAnimationFrame(frame);
@@ -245,7 +251,7 @@
   function idle(dt) {
     S.T += dt; if (!S.demo) { S.demo = SP.soccer.layout(4, () => 0.6); }
     S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = 0.3; W.cam.d = 22; W.eye();
-    W.V.ctx.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0); EO.DRAW.soccer({ L: S.L, o: null, t: 0, T: S.T, sp: S.sp }); S.L = null;
+    W.V.ctx.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0); ART().soccer({ L: S.L, o: null, t: 0, T: S.T, sp: S.sp }); S.L = null;
   }
   function size() { W.resize(cv); }
   addEventListener("resize", size); size();

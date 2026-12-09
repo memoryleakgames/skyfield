@@ -12,16 +12,9 @@
     for (let i = 10; i > 0; i--) { const v = t - i * 0.025; if (v < 0) continue; const q = W().project(ballAt(o, v, start)); if (!q) continue; g.globalAlpha = 0.18 * (1 - i / 11); g.fillStyle = PAPER; g.beginPath(); g.arc(q.x, q.y, r * q.k * (1 - i / 14), 0, 7); g.fill(); }
     g.globalAlpha = 1;
   }
-  function soccerBall(b, t, r) {
-    const q = W().project(b); if (!q) return; const g = W().V.ctx, rr = r * q.k; g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = Math.max(1.5, rr * 0.2); g.beginPath(); g.arc(q.x, q.y, rr, 0, 7); g.fill(); g.stroke();
-    const a = t * 14; g.fillStyle = INK; g.beginPath(); g.arc(q.x + Math.cos(a) * rr * 0.35, q.y + Math.sin(a) * rr * 0.2, rr * 0.32, 0, 7); g.fill();
-  }
-  function football(b, t, r, flying) {
-    const q = W().project(b); if (!q) return; const g = W().V.ctx, rr = r * q.k, turn = flying ? t * 11 : 0, squash = 0.62 + 0.38 * Math.abs(Math.cos(turn));
-    g.save(); g.translate(q.x, q.y); g.rotate(flying ? 0.35 * Math.sin(t * 3) : -0.15); g.fillStyle = "#8A4B2A"; g.strokeStyle = INK; g.lineWidth = Math.max(1.5, rr * 0.18);
-    g.beginPath(); g.ellipse(0, 0, rr * 0.8, rr * 1.25 * squash, 0, 0, 7); g.fill(); g.stroke();
-    g.strokeStyle = PAPER; g.lineWidth = Math.max(1, rr * 0.12); g.beginPath(); g.moveTo(0, -rr * 0.5 * squash); g.lineTo(0, rr * 0.5 * squash); g.stroke(); g.restore();
-  }
+  // Poster look balls: white with an ink band, a brown football with white end stripes. The bands turn with the spin.
+  function soccerBall(b, t, r, o) { EO.BALL.sphere(b, r, o, t, { fill: PAPER, band: INK, edge: INK }); }
+  function football(b, t, r, o) { EO.BALL.ovoid(b, r, o, t, { fill: "#8A4B2A", band: PAPER, ends: PAPER, edge: INK }); }
 
   // ---------- Free kick ----------
   function soccer(st) {
@@ -38,7 +31,7 @@
     const done = o && t > o.when, scored = done && o.result === "goal";
     for (const m of L.wall) { const z = o ? sp.jumpZ(L, m, t) : 0, hit = o && o.hits.includes(m) && t > 0.2; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { key: m, pose: scored ? "hips" : z > 0.04 ? "jump" : "wall", lift: z, gap: sp.turf, tilt: hit && !scored && t < 1.2 ? Math.sin(t * 9) * 0.12 : 0 }) }); }
     items.push({ d: w.depth([kx, KY, 1]), f: () => keeper(o, t, kx, KY, sp, L) });
-    items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, b, sp.R); soccerBall(b, t, sp.R); } });
+    items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, b, sp.R); soccerBall(b, t, sp.R, o); } });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     return b;
   }
@@ -75,7 +68,7 @@
     items.push({ d: w.depth([gx, Y, 4]), f: () => posts(gx, L, FGc) });
     for (const m of L.rush) { const z = o ? sp.rushZ(L, m, t) : 0, up = o && t > 0.05; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { key: m, pose: good ? "hips" : up ? "jump" : "set", lift: z, gap: sp.turf }) }); }
     if (!o) items.push({ d: w.depth([0, 0, 0]) + 0.01, f: () => tee() });
-    items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, start, sp.R); football(b, t, sp.R, !!o); } });
+    items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, start, sp.R); football(b, t, sp.R, o); } });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     return b;
   }
@@ -89,5 +82,5 @@
     for (const s of [-1, 1]) { const x = gx + s * X; if (!L.wind) { w.poly([[x, Y, top], [x, Y, top - 0.7], [x + 0.06, Y, top - 0.7]], PAPER); continue; } w.poly([[x, Y, top], [x + wd * len, Y + flap, top - 0.22], [x, Y, top - 0.45]], PAPER); }
   }
 
-  EO.DRAW = { soccer, fg, ballAt };
+  EO.DRAW = { soccer, fg, ballAt, ghosts };
 })();

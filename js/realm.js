@@ -1,0 +1,197 @@
+// The "realm" look (owner idea, 9 Dec 2026): ultra minimal, like a puzzle world. The field is a floating stone island
+// in mist, opponents are plain blocks, the target is a thin glowing frame in the air that bursts when you hit it and
+// goes dull when you miss. The ball is one glowing orb whose shape follows the sport. Same physics, same interface as EO.DRAW.
+// Everything that happens after the kick is worked out from t alone, so replays and scrubbing show it exactly.
+(function () {
+  "use strict";
+  const W = () => EO.W, B = () => EO.BALL;
+  const PAL = {
+    soccer: { skyTop: "#232B4F", skyMid: "#8E79A8", skyLow: "#F0B49A", sun: "#FFE3C4", mist: "#D8C3D3", mistLow: "#B59FC0", top: "#EEE6D8", inlay: "#E1D3C0", side: "#A893B8", under: "#6D5E8C", block: "#3A3358", target: "#6FF2CF", deco: "#C9B8D6" },
+    fg: { skyTop: "#17455E", skyMid: "#6FA6B4", skyLow: "#F5CFA0", sun: "#FFF0CF", mist: "#CFE0D8", mistLow: "#9FBFB8", top: "#E9EBE0", inlay: "#D9DDCD", side: "#8FB0A6", under: "#56766F", block: "#26393F", target: "#FF8E78", deco: "#B7CFC8" }
+  };
+  const ORB = { fill: "#FFE7A3", band: "#D08A2A", glow: "rgba(255,231,163,0.55)" };
+  const LIGHT = [-0.35, -0.55, 0.76];
+  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const mixc = (a, b, u) => { const p = hex(a), q = hex(b); return "rgb(" + p.map((v, i) => Math.round(v + (q[i] - v) * u)).join(",") + ")"; };
+  const shade = (c, k) => k >= 0 ? mixc(c, "#FFFFFF", Math.min(1, k)) : mixc(c, "#000000", Math.min(1, -k));
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  // A convex solid's faces: back faces skipped, the rest shaded by how they face the light
+  function solid(faces, mid, base, alpha) {
+    const w = W(), eye = w.V.E.pos, g = w.V.ctx; if (alpha !== undefined) g.globalAlpha = alpha;
+    for (const f of faces) {
+      const c = f.pts.reduce((s, p) => [s[0] + p[0] / f.pts.length, s[1] + p[1] / f.pts.length, s[2] + p[2] / f.pts.length], [0, 0, 0]);
+      let n = norm(cross(sub(f.pts[1], f.pts[0]), sub(f.pts[2], f.pts[0]))); if (dot(n, sub(c, mid)) < 0) n = [-n[0], -n[1], -n[2]];
+      if (dot(n, sub(eye, c)) <= 0) continue;
+      w.poly(f.pts, f.col || shade(base, dot(n, LIGHT) * 0.32 - 0.06));
+    }
+    g.globalAlpha = 1;
+  }
+  // A plain block standing at p: sx wide, sy deep, h tall, rolled (radians) about its forward axis, lifted z
+  function block(p, sx, sy, h, roll, col, alpha) {
+    const c = Math.cos(roll || 0), s = Math.sin(roll || 0), cz = h / 2;
+    const at = (x, y, z) => { const dz = z - cz; return [p[0] + x * c - dz * s, p[1] + y, p[2] + cz + x * s + dz * c]; };
+    const v = []; for (const z of [0, h]) for (const [x, y] of [[-sx / 2, -sy / 2], [sx / 2, -sy / 2], [sx / 2, sy / 2], [-sx / 2, sy / 2]]) v.push(at(x, y, z));
+    const F = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].map(ix => ({ pts: ix.map(i => v[i]) }));
+    F[1].col = shade(col, 0.22); // the lit top
+    solid(F, at(0, 0, cz), col, alpha);
+  }
+  // A floating island: an octagon slab with a rock point underneath
+  function island(x0, x1, y0, y1, z, P, depth) {
+    const ch = Math.min(3, (x1 - x0) * 0.2, (y1 - y0) * 0.2), top = [[x0 + ch, y0], [x1 - ch, y0], [x1, y0 + ch], [x1, y1 - ch], [x1 - ch, y1], [x0 + ch, y1], [x0, y1 - ch], [x0, y0 + ch]];
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, T = top.map(([x, y]) => [x, y, z]), d = depth || 1.1, inset = 0.85;
+    const Bt = top.map(([x, y]) => [cx + (x - cx) * inset, cy + (y - cy) * inset, z - d]), tip = [cx + (x1 - x0) * 0.06, cy - (y1 - y0) * 0.05, z - d - Math.max(4, (x1 - x0) * 0.35)];
+    const faces = [];
+    for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; faces.push({ pts: [Bt[i], Bt[j], tip] }); }
+    solid(faces, [cx, cy, z - d - 1], P.under);
+    const sides = []; for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; sides.push({ pts: [T[i], T[j], Bt[j], Bt[i]] }); }
+    return { T, sides, mid: [cx, cy, z - d / 2] };
+  }
+
+  function sky(P, T) {
+    const w = W(), g = w.V.ctx, E = w.V.E, h = norm([E.f[0], E.f[1], 0]), vz = dot(h, E.f), hy = vz > 0.05 ? E.cy - dot(h, E.u) / vz * E.F : -1e4;
+    const gr = g.createLinearGradient(0, Math.min(0, hy - w.V.H), 0, Math.max(hy, 10)); gr.addColorStop(0, P.skyTop); gr.addColorStop(0.6, P.skyMid); gr.addColorStop(1, P.skyLow);
+    g.fillStyle = gr; g.fillRect(0, 0, w.V.W, w.V.H);
+    const s = w.project([E.pos[0] + 300, E.pos[1] + 900, E.pos[2] + 120]); if (s) { g.globalAlpha = 0.85; g.fillStyle = P.sun; g.beginPath(); g.arc(s.x, s.y, Math.max(18, w.V.H * 0.06), 0, 7); g.fill(); g.globalAlpha = 1; }
+    // the sea of mist, then a few far islands drifting in it
+    w.poly([[-600, -600, -5], [600, -600, -5], [600, 900, -5], [-600, 900, -5]], P.mistLow);
+    void T;
+  }
+  function decor(P, L, T) {
+    const spots = [[-46, L.dist * 0.4, -1.5, 9], [52, L.dist * 0.75, -0.5, 7], [-30, L.dist + 48, 1, 12], [34, -38, -2.5, 8], [-70, L.dist + 10, 2, 6]];
+    const w = W(); spots.sort((a, b) => w.depth(b) - w.depth(a));
+    for (const [x, y, z, r] of spots) { const bob = Math.sin(T * 0.35 + x) * 0.4, I = island(x - r, x + r, y - r * 0.7, y + r * 0.7, z + bob, P, 0.8); solid(I.sides, I.mid, P.deco); w.poly(I.T, shade(P.deco, 0.25)); }
+  }
+  function mist(P, T) { const w = W(); w.V.ctx.globalAlpha = 0.55; w.poly([[-600, -600, -1.6], [600, -600, -1.6], [600, 900, -1.6], [-600, 900, -1.6]], P.mist); w.V.ctx.globalAlpha = 1; void T; }
+  // drifting motes: they blow with the wind, so you can see it
+  function motes(P, L, T) {
+    const w = W(), g = w.V.ctx, span = L.dist + 16; g.fillStyle = "#FFFFFF";
+    for (let i = 0; i < 34; i++) { const x = ((hash(i) * 40 + T * (0.4 + L.wind * 0.35)) % 40 + 40) % 40 - 20 + L.gx * 0.5, y = hash(i + 50) * span - 6, z = 0.4 + hash(i + 90) * 6 + Math.sin(T * 0.8 + i) * 0.2, q = w.project([x, y, z]); if (!q) continue; g.globalAlpha = 0.5; g.beginPath(); g.arc(q.x, q.y, Math.max(1, q.k * 0.03), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  function field(P, L, T, wide) {
+    const w = W(), x0 = Math.min(-wide, L.gx - wide), x1 = Math.max(wide, L.gx + wide), y0 = -9, y1 = L.dist + 7;
+    sky(P, T); decor(P, L, T);
+    const I = island(x0, x1, y0, y1, 0, P, 1.2); mist(P, T); solid(I.sides, I.mid, P.side); w.poly(I.T, P.top);
+    // faint inlaid tiles and a lane toward the target
+    for (let y = -6; y < y1 - 1; y += 3) w.chalk([x0 + 1.5, y, 0], [x1 - 1.5, y, 0], 0.05, "rgba(0,0,0,0.05)");
+    for (let x = Math.ceil(x0 / 3) * 3; x < x1 - 1; x += 3) w.chalk([x, y0 + 1.5, 0], [x, y1 - 1.5, 0], 0.05, "rgba(0,0,0,0.05)");
+    w.chalk([0, 0, 0], [L.gx, L.dist, 0], 0.9, P.inlay);
+    w.poly(Array.from({ length: 16 }, (_, i) => [Math.cos(i / 16 * 6.283) * 0.55, Math.sin(i / 16 * 6.283) * 0.55, 0.003]), shade(P.inlay, -0.06));
+  }
+
+  // ---------- The target: a thin frame in the air ----------
+  // corners in the plane y = Y; x from a to b, z from lo to hi
+  function frame(a, b, Y, lo, hi, col, lw, alpha, fill) {
+    const w = W(), g = w.V.ctx, C = [[a, Y, lo], [b, Y, lo], [b, Y, hi], [a, Y, hi]];
+    if (fill) { g.globalAlpha = fill; w.poly(C, col); }
+    g.globalAlpha = alpha === undefined ? 1 : alpha;
+    for (let i = 0; i < 4; i++) w.line(C[i], C[(i + 1) % 4], lw * 1.9, "rgba(20,20,40,0.55)");
+    for (let i = 0; i < 4; i++) w.line(C[i], C[(i + 1) % 4], lw, col);
+    g.globalAlpha = 1;
+  }
+  function pennants(a, b, Y, hi, wind, col, T) {
+    const w = W(), d = Math.sign(wind), len = 0.3 + Math.abs(wind) * 0.05, flap = Math.sin(T * 8) * 0.06 * Math.min(1, Math.abs(wind) / 8);
+    for (const x of [a, b]) { if (!wind) { w.poly([[x, Y, hi], [x, Y, hi + 0.5], [x + 0.05, Y, hi + 0.5]], col); continue; } w.poly([[x, Y, hi + 0.05], [x + d * len, Y + flap, hi + 0.25], [x, Y, hi + 0.45]], col); }
+  }
+  function target(P, L, o, t, T, gx, lo, hi, ok, hitAt) {
+    const w = W(), Y = L.dist, a = gx - L.w, b = gx + L.w, done = o && t > o.when - 0.02;
+    w.V.ctx.globalAlpha = 0.1; w.poly([[a, Y - 0.25, 0.004], [b, Y - 0.25, 0.004], [b, Y + 0.25, 0.004], [a, Y + 0.25, 0.004]], "#000"); w.V.ctx.globalAlpha = 1;
+    if (!done) { const pulse = 0.08 + 0.04 * Math.sin(T * 2.4); frame(a, b, Y, lo, hi, P.target, 0.07, 1, pulse); pennants(a, b, Y, hi, L.wind, P.target, T); return; }
+    if (ok) {
+      // it bursts: a bright flash, rings racing outward in the frame's plane, then the frame settles back glowing
+      const u = Math.max(0, t - hitAt), cz = (lo + hi) / 2;
+      frame(a, b, Y, lo, hi, mixc("#FFFFFF", P.target, Math.min(1, u * 2.5)), 0.07 + 0.08 * Math.exp(-u * 5), 1, 0.55 * Math.exp(-u * 3) + 0.1);
+      for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const s = 1 + v * 1.6; frame(gx - L.w * s, gx + L.w * s, Y, cz - (cz - lo) * s, cz + (hi - cz) * s, P.target, 0.05, 1 - v / 1.1); }
+      pennants(a, b, Y, hi, L.wind, P.target, T); return;
+    }
+    // a miss: the frame shivers, goes dull and sags a little
+    const u = Math.max(0, t - o.when + 0.02), dull = mixc(P.target, "#8C8A9E", Math.min(1, u * 2.2)), sh = 0.18 * Math.sin(u * 22) * Math.exp(-u * 3.5), sag = 0.25 * (1 - Math.exp(-u * 2.5));
+    frame(a + sh, b + sh, Y, lo - sag, hi - sag * 1.2, dull, 0.06, 1 - 0.35 * Math.min(1, u), 0.05);
+    pennants(a + sh, b + sh, Y, hi - sag * 1.2, L.wind, dull, T);
+  }
+  // A burst of square motes when the orb goes through (deterministic, so replays match)
+  function burst(c, u, cols) {
+    if (u < 0 || u > 1.4) return; const w = W(), g = w.V.ctx;
+    for (let i = 0; i < 64; i++) {
+      const th = hash(i) * 6.283, ph = Math.acos(2 * hash(i + 7) - 1), sp = 3 + hash(i + 13) * 7, d = [Math.sin(ph) * Math.cos(th), Math.abs(Math.cos(ph)) * 0.6 + 0.2, Math.sin(ph) * Math.sin(th)];
+      const k = sp * u * (1 - u * 0.35), p = [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k - 1.6 * u * u], q = w.project(p); if (!q) continue;
+      const s = Math.max(1.5, q.k * 0.15 * (1 - u / 1.4)), r = u * 9 + i; g.globalAlpha = Math.min(1, 1.6 - u * 1.15); g.fillStyle = cols[i % cols.length];
+      g.save(); g.translate(q.x, q.y); g.rotate(r); g.fillRect(-s, -s, s * 2, s * 2); g.restore();
+    }
+    g.globalAlpha = 1;
+  }
+  // A dull puff where a miss ends
+  function puff(c, u) {
+    if (u < 0 || u > 1.6) return; const w = W(), g = w.V.ctx;
+    for (let i = 0; i < 14; i++) { const a = hash(i + 3) * 6.283, k = 0.3 + u * (0.6 + hash(i) * 0.8), q = w.project([c[0] + Math.cos(a) * k, c[1] + Math.sin(a) * k * 0.4, c[2] + u * 0.5 * hash(i + 9)]); if (!q) continue; g.globalAlpha = 0.45 * (1 - u / 1.6); g.fillStyle = "#9A97AC"; g.beginPath(); g.arc(q.x, q.y, Math.max(1.5, q.k * 0.08 * (1 + u)), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+
+  // The orb: hidden once it's gone through the frame; after a miss it dims and shrinks
+  function orb(o, t, b, R, ok, hitAt, oval) {
+    const w = W(), g = w.V.ctx; if (o && ok && t > hitAt + 0.02) return;
+    const miss = o && !ok && t > o.when, u = miss ? Math.min(1, (t - o.when) * 1.5) : 0;
+    // a soft trail
+    if (o && t > 0) for (let i = 8; i > 0; i--) { const v = t - i * 0.03; if (v < 0) continue; const q = w.project(EO.DRAW.ballAt(o, v, b)); if (!q) continue; g.globalAlpha = 0.22 * (1 - i / 9) * (1 - u); g.fillStyle = ORB.fill; g.beginPath(); g.arc(q.x, q.y, R * q.k * (1 - i / 12), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    const look = { fill: miss ? mixc(ORB.fill, "#A9A6B8", u) : ORB.fill, band: miss ? mixc(ORB.band, "#77748A", u) : ORB.band, glow: miss ? null : ORB.glow, scale: 1 - 0.3 * u };
+    if (oval) B().ovoid(b, R, o, t, look); else B().sphere(b, R, o, t, look);
+  }
+  const at = (o, t) => EO.DRAW.ballAt(o, t, null);
+
+  // ---------- Free kick ----------
+  function soccer(st) {
+    const { L, o, t, T, sp } = st, w = W(), P = PAL.soccer, start = [0, 0, sp.R], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
+    field(P, L, T, 16); motes(P, L, T);
+    const ok = o && o.result === "goal", hitAt = ok && o.cross ? o.cross.t : 99, done = o && t > o.when;
+    for (const m of L.wall) w.shadow([m.x, m.y], 0.4, 0.16 / (1 + sp.jumpZ(L, m, o ? t : 0) * 2));
+    const kx = o ? o.keeperX(Math.min(t, o.save ? o.save.t : 99)) : gx + L.keep.off, KY = Y - 0.25; w.shadow([kx, KY], 0.5, 0.16); w.shadow([b[0], b[1]], sp.R * (1.2 - Math.min(0.6, b[2] * 0.12)), 0.2);
+    const items = [];
+    items.push({ d: w.depth([gx, Y + 0.3, 1]), f: () => target(P, L, o, t, T, gx, 0, L.h, ok, hitAt) });
+    for (const m of L.wall) {
+      const z = o ? sp.jumpZ(L, m, t) : 0, hit = o && o.hits.includes(m), hu = hit && o.spin ? t - o.spin.stop : -1, bow = ok && done ? Math.min(1, (t - o.when) * 3) : 0;
+      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x, m.y, z], 0.5, 0.36, 1.8 - 0.35 * bow, hu > 0 && hu < 0.6 ? Math.sin(hu * 30) * 0.08 * (1 - hu / 0.6) : 0, hu > 0 && hu < 0.4 ? shade(P.block, 0.35 * (1 - hu / 0.4)) : P.block) });
+    }
+    items.push({ d: w.depth([kx, KY, 1]), f: () => keeper(o, t, kx, KY, P) });
+    items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, hitAt, false) });
+    items.sort((p, q) => q.d - p.d).forEach(i => i.f());
+    if (ok && o.cross) burst([o.cross.x, Y, o.cross.z], t - hitAt, [P.target, ORB.fill, "#FFFFFF"]);
+    if (o && !ok) puff(at(o, Math.min(o.when, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when)), t - o.when);
+    return b;
+  }
+  function keeper(o, t, kx, KY, P) {
+    let roll = 0, lift = 0;
+    if (o) {
+      const K = o.K, base = o.gX(K.tc) + K.off, gap = K.pred - base, dive = Math.abs(gap) > 0.55, s = Math.sign(gap), from = K.tc - 0.45;
+      if (dive && t > from) { const u = Math.min(1, (t - from) / 0.35); roll = -s * 1.2 * u; lift = 0.35 * Math.sin(u * Math.PI * 0.6); if (t > K.tc + 0.6) { roll = -s * 1.45; lift = 0.02; } }
+      if (t > o.when + 0.2 && o.result === "keeper") { roll = 0; lift = 0.2 * Math.abs(Math.sin(t * 8)); }
+    }
+    block([kx, KY, lift], 0.85, 0.4, 1.95, roll, P.block);
+  }
+
+  // ---------- Field goal ----------
+  function fg(st) {
+    const { L, o, t, T, sp } = st, w = W(), P = PAL.fg, FGc = sp.FG, start = [0, 0, FGc.start], b = EO.DRAW.ballAt(o, t, start), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist;
+    field(P, L, T, 20); motes(P, L, T);
+    const ok = o && o.result === "good", hitAt = ok && o.cross ? o.cross.t : 99;
+    for (const m of L.rush) w.shadow([m.x, m.y], 0.42, 0.16);
+    w.shadow([b[0], b[1]], sp.R * (1.3 - Math.min(0.6, b[2] * 0.1)), 0.2);
+    const items = [];
+    items.push({ d: w.depth([gx, Y, 6]), f: () => target(P, L, o, t, T, gx, FGc.bar, FGc.top9, ok, hitAt) });
+    for (const m of L.rush) {
+      const z = o ? sp.rushZ(L, m, t) : 0, up = o ? Math.min(1, t / 0.2) : 0, hit = o && o.hits.includes(m), hu = hit && o.spin ? t - o.spin.stop : -1;
+      items.push({ d: w.depth([m.x, m.y, 1]), f: () => block([m.x, m.y, z], 0.7, 0.45, 1.25 + 0.85 * up, 0, hu > 0 && hu < 0.4 ? shade(P.block, 0.35 * (1 - hu / 0.4)) : P.block) });
+    }
+    if (!o) items.push({ d: w.depth([0, 0, 0]) + 0.01, f: () => { block([0, 0, 0], 0.12, 0.12, 0.14, 0, P.block); } });
+    items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, hitAt, true) });
+    items.sort((p, q) => q.d - p.d).forEach(i => i.f());
+    if (ok && o.cross) burst([o.gX(o.cross.t) + o.cross.dx, Y, o.cross.z], t - hitAt, [P.target, ORB.fill, "#FFFFFF"]);
+    if (o && !ok) puff(at(o, o.spin ? Math.min(o.spin.stop + 0.05, o.when) : o.when), t - o.when);
+    return b;
+  }
+
+  EO.REALM = { soccer, fg, PAL };
+})();

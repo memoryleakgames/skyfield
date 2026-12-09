@@ -16,6 +16,22 @@ Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj
 - Plan page (name, sports, rotation, difficulty, scoring): https://claude.ai/artifact/CACNzQH5ywN4T1mXSAhU5E
   The name and plan are not formally approved yet: the owner went straight to iterating on the look.
 
+## Looks (9 Dec 2026)
+Two looks, switched on the pause screen and saved as `endless-overtime-look`. Same physics and cameras.
+- **Realm** (`js/realm.js`, the default for the owner's review): the owner asked for "ultra minimal, like a puzzle
+  realm". The field is a floating stone island over a sea of mist with far islands drifting. Opponents are plain
+  blocks that still jump, dive and block. The target is a thin glowing frame in the air (the goal mouth; the
+  field goal's scoring window above the bar). A goal makes it burst into square motes with rings racing out; a
+  miss makes it shiver, go grey and sag, the orb dims and a grey puff marks where it ended. The ball is one warm
+  orb: round for the free kick, stretched for the field goal. Motes drift with the wind.
+  Twilight palettes, deliberately unlike Some Me-Time's flat pastels: free kick indigo to apricot with mint
+  frames, field goal teal to sand with coral frames. The owner named Monument Valley as a mood; nothing is copied
+  from it (no architecture, characters or impossible geometry).
+  Everything after the kick is worked out from t alone, so replays and scrubbing show bursts exactly.
+- **Poster** (`js/draw.js`): the first look, style F pictogram players.
+Both balls show spin (`js/ball.js`): bands on the ball turn about the real spin axis (curl, backspin, the
+football's end-over-end tumble), from data the physics stores in `o.spin`.
+
 ## How it plays
 - Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
 - Three mulligans per run; the third miss ends it. A miss blames the situation, never the player.

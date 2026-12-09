@@ -27,10 +27,12 @@
     };
   }
   const jumpZ = (L, m, t) => L.jump ? 0.42 * sine((t - 0.12 - m.ph) / 0.62) : 0;
+  // What the drawing needs to show spin: side spin (curl), back spin (from striking low), when it first touches something
+  function spinInfo(o, s, side) { const hit = o.ev.find(e => e.what !== "kick" && e.what !== "punt"); o.spin = { side, back: s.sy, stop: hit ? hit.t : 99 }; o.dir = [Math.sin(s.angle), Math.cos(s.angle)]; }
   function socSim(L, s, T0) {
     const off = Math.min(1, Math.hypot(s.sx, s.sy)); let v = (SOC.vMin + (SOC.vMax - SOC.vMin) * s.p) * (1 - 0.08 * off * off);
     const loft = (SOC.mid + (s.sy > 0 ? SOC.low : SOC.top) * s.sy + (s.over ? SOC.over : 0)) * D2R; let spin = -s.sx * (s.over ? 0.5 : 1);
-    if (s.over) { v *= 1.08; spin += (s.wild || 0.6) * 1.4; }
+    if (s.over) { v *= 1.08; spin += (s.wild || 0.6) * 1.4; } const spin0 = spin;
     const gX = t => L.gx + slide(L, T0 + t), KY = L.dist - 0.25;
     // The keeper reads it as if it won't bend or hit anyone
     const dry = s.dry ? null : socSim(L, Object.assign({}, s, { sx: 0, dry: true, wild: 0 }), T0).cross;
@@ -81,7 +83,7 @@
       if (!o.result && (p[1] > L.dist + 40 || p[1] < -30 || Math.abs(p[0]) > 70)) decide("wide", t);
     }
     if (!o.result) decide("short", o.pts.length / 60);
-    o.end = Math.min(o.pts.length / 60, o.when + 1.6); return o;
+    o.end = Math.min(o.pts.length / 60, o.when + 1.6); spinInfo(o, s, spin0); return o;
   }
 
   // ================= Field goal =================
@@ -99,7 +101,7 @@
   const rushZ = (L, m, t) => L.hop * sine((t - 0.06 - m.ph) / 0.6);
   function fgSim(L, s, T0) {
     let v = FG.vMin + (FG.vMax - FG.vMin) * Math.pow(s.p, FG.ease); const loft = (FG.mid + (s.sy > 0 ? FG.low : FG.top) * s.sy + (s.over ? FG.over : 0)) * D2R; let spin = -s.sx;
-    if (s.over) { v *= 1.05; spin += (s.wild || 0.6) * 2.4; }
+    if (s.over) { v *= 1.05; spin += (s.wild || 0.6) * 2.4; } const spin0 = spin;
     const gX = t => L.gx + slide(L, T0 + t), p = [0, 0, FG.start], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
     const o = { sport: "fg", pts: [p.slice()], ev: [{ t: 0, what: "punt", v: s.p }], result: "", when: 0, end: 0, hits: [], gX, cross: null, bonus: "", doink: null };
     const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
@@ -135,7 +137,7 @@
       if (still && !o.result) { decide("short", t); break; }
     }
     if (!o.result) decide("short", o.pts.length / 60);
-    o.end = Math.min(o.pts.length / 60, o.when + 1.8); return o;
+    o.end = Math.min(o.pts.length / 60, o.when + 1.8); spinInfo(o, s, spin0); return o;
   }
 
   // ================= What's new each level (plain words for the banner) =================
