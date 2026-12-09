@@ -30,9 +30,18 @@
     if (m.leg) quad(g, m.pts[2], m.pts[3], LEG * 0.72 + grow, 0.05 + grow); // wedge foot
   }
   function torso(g, f) { const [a, b] = f.sh, [c, d] = f.hip; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(d[0], d[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fill(); }
-  // Draw a pose in local meters; the context is already scaled with y up
+  // Poses blend: every point eases toward the new pose, so players move instead of snapping (owner, 9 Dec 2026)
+  const mixPts = (a, b, u) => a.map((v, i) => Array.isArray(v) ? mixPts(v, b[i], u) : v + (b[i] - v) * u);
+  const mix = (a, b, u) => ({ head: mixPts(a.head, b.head, u), sh: mixPts(a.sh, b.sh, u), hip: mixPts(a.hip, b.hip, u), arms: mixPts(a.arms, b.arms, u), legs: mixPts(a.legs, b.legs, u), front: b.front });
+  const live = new WeakMap();
+  function smooth(key, name) {
+    const goal = P[name] || P.wall, now = performance.now() / 1000, s = live.get(key);
+    if (!s) { live.set(key, { p: goal, t: now }); return goal; }
+    const dt = Math.min(0.1, Math.max(0, now - s.t)); s.t = now; s.p = mix(s.p, goal, 1 - Math.exp(-dt * 11)); return s.p;
+  }
+  // Draw a pose (a name or a blended pose) in local meters; the context is already scaled with y up
   function drawPose(g, name, ink, gap, mirror) {
-    const f = P[name] || P.wall, all = [...f.arms.map(pts => ({ pts, w0: ARM, w1: ARM * 0.82 })), ...f.legs.map(pts => ({ pts, w0: LEG, w1: LEG * 0.8, leg: 1 }))], front = new Set(f.front);
+    const f = typeof name === "string" ? P[name] || P.wall : name, all = [...f.arms.map(pts => ({ pts, w0: ARM, w1: ARM * 0.82 })), ...f.legs.map(pts => ({ pts, w0: LEG, w1: LEG * 0.8, leg: 1 }))], front = new Set(f.front);
     if (mirror) g.scale(-1, 1);
     g.fillStyle = ink; torso(g, f); all.forEach((m, i) => { if (!front.has(i)) limb(g, m, 0); });
     all.forEach((m, i) => { if (front.has(i)) { g.fillStyle = gap; limb(g, m, GAP); g.fillStyle = ink; limb(g, m, 0); } });
@@ -46,8 +55,8 @@
     const g = W.V.ctx, up = Math.atan2(top.x - base.x, base.y - top.y), tall = Math.max(Math.hypot(top.x - base.x, top.y - base.y), base.k * 0.16) * (o.scale || 1);
     g.save(); g.translate(base.x, base.y); g.rotate(up); g.scale(base.k * (o.scale || 1), -tall);
     if (o.tilt) { g.translate(0, 1); g.rotate(-o.tilt); g.translate(0, -1); }
-    drawPose(g, o.pose, o.ink || "#1E2328", o.gap || "#22AA3A", o.mirror); g.restore();
+    drawPose(g, o.key ? smooth(o.key, o.pose) : o.pose, o.ink || "#1E2328", o.gap || "#22AA3A", o.mirror); g.restore();
   }
 
-  EO.FIG = { P, drawPose, figure };
+  EO.FIG = { P, drawPose, figure, mix, smooth };
 })();

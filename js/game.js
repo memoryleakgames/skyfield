@@ -80,7 +80,14 @@
   const pad = { x: 0, y: 0, r: 50 }, look = { x: 0, y: 0, r: 40 }, DEAD = 12, ptrs = new Map(); let spotId = null, lookId = null, two = null;
   const power = r => { r = Math.max(0, r); return r < 0.7 ? r / 0.7 * 0.9 : Math.min(1, 0.9 + (r - 0.7) / 3); };
   function startPos() { return S.sp.id === "fg" ? [0, 0, S.sp.FG.start] : [0, 0, S.sp.R]; }
-  function read(q) { const dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy), raw = (d - DEAD) / (q.full - DEAD), ok = d > DEAD; const angle = ok ? W.aimFrom(startPos(), -dx, -dy) : null; return { ok: ok && angle !== null, raw, over: raw > 1.05, p: power(raw), angle }; }
+  // The pull always means the same thing, whatever the camera: it's read as if you were on the Standard camera,
+  // so pulling straight down always shoots at the target (owner, 9 Dec 2026)
+  function aimStd(sx, sy) {
+    const keep = { t: W.cam.t.slice(), yaw: W.cam.yaw, pitch: W.cam.pitch, d: W.cam.d }, E = W.V.E, m = camMode; camMode = "standard";
+    const g = want(startPos()); camMode = m; W.cam.t = g.t.slice(); W.cam.yaw = g.yaw; W.cam.pitch = g.pitch; W.cam.d = g.d; W.eye();
+    const a = W.aimFrom(startPos(), sx, sy); Object.assign(W.cam, keep); W.V.E = E; return a;
+  }
+  function read(q) { const dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy), raw = (d - DEAD) / (q.full - DEAD), ok = d > DEAD; const angle = ok ? aimStd(-dx, -dy) : null; return { ok: ok && angle !== null, raw, over: raw > 1.05, p: power(raw), angle }; }
   function setSpot(x, y) { let sx = (x - pad.x) / (pad.r * 0.86), sy = (y - pad.y) / (pad.r * 0.86); const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } if (Math.abs(sx) < 0.07) sx = 0; S.spot = { x: sx, y: sy }; }
   function spotText(s) { const a = s.x < -0.15 ? "curls right" : s.x > 0.15 ? "curls left" : "", b = s.y > 0.35 ? "high" : s.y < -0.3 ? "low" : ""; return !a && !b ? "Straight" : (b ? b[0].toUpperCase() + b.slice(1) + (a ? ", " + a : "") : a[0].toUpperCase() + a.slice(1)); }
   function shoot(r) {
@@ -151,6 +158,26 @@
   function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
   $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
 
+  // ---------- Aim guides ----------
+  let cheat = store.get("cheat", false);
+  function cheatLook() { $("cheat").setAttribute("aria-pressed", cheat); $("cheat").textContent = cheat ? "Path cheat: on" : "Path cheat: off"; $("cheattag").hidden = !cheat; }
+  $("cheat").onclick = () => { cheat = !cheat; store.set("cheat", cheat); SND.play("click"); cheatLook(); }; cheatLook();
+  function dot3(p, r, fill, a) { const q = W.project(p); if (!q) return; const g = W.V.ctx, s = Math.max(2.5, q.k * r); g.globalAlpha = a; g.fillStyle = "#000"; g.beginPath(); g.arc(q.x, q.y, s + 2, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.y, s, 0, 7); g.fill(); g.globalAlpha = 1; }
+  function arc(o, col) {
+    // the first few meters of the real flight, so curl and height show from any camera
+    const lim = S.sp.id === "fg" ? 5 : Math.min(6.5, S.L.dist * 0.32), pts = o.pts, keep = [];
+    for (let i = 2; i < pts.length; i += 2) { const p = pts[i]; if (Math.hypot(p[0], p[1]) > lim) break; keep.push(p); }
+    for (const p of keep) { W.shadow([p[0], p[1]], 0.05, 0.25); }
+    keep.forEach((p, i) => dot3(p, 0.07, col, 1 - i / (keep.length + 3) * 0.6));
+  }
+  function path(o) {
+    // the cheat: the ball's whole path, wall, keeper and posts included. Gold means it goes in.
+    const g = W.V.ctx, n = Math.min(o.pts.length, Math.round(o.end * 60) + 1), good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
+    const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
+    stroke(0, 3, "#000", 0.3); stroke(null, 7, "#000", 1); stroke(null, 3.5, col, 1);
+    const w = o.pts[Math.min(n - 1, Math.round(o.when * 60))]; if (w) dot3(w, 0.16, col, 1);
+  }
+
   // ---------- Drawing the controls (screen pixels) ----------
   const H = () => W.V.H;
   function text(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "800 " + size + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4.5; g.strokeStyle = "#000"; g.strokeText(s, x, y); g.fillStyle = col || "#fff"; g.fillText(s, x, y); }
@@ -174,11 +201,10 @@
       g.strokeStyle = "#fff"; for (const [raw, lw, a] of [[1, 3, 0.8], [0.35, 1.5, 0.4], [0.7, 1.5, 0.4]]) { g.globalAlpha = a; g.lineWidth = lw; g.beginPath(); g.arc(q.x0, q.y0, DEAD + raw * (q.full - DEAD), 0, 7); g.stroke(); }
       g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[9, "#000"], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
       if (v.ok) {
-        // aim dots on the ground, so they read from any camera
-        const st = startPos(), far = S.sp.id === "fg" ? 2.2 : 1.2;
-        for (let i = 1; i <= 6; i++) { const d = 0.8 + i * far * (0.4 + v.p * 0.6), p = W.project([Math.sin(v.angle) * d, Math.cos(v.angle) * d, 0.03]); if (!p) continue; const r = Math.max(3, p.k * 0.1); g.fillStyle = "#000"; g.beginPath(); g.ellipse(p.x, p.y, r + 2, (r + 2) * 0.6, 0, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.ellipse(p.x, p.y, r, r * 0.6, 0, 0, 7); g.fill(); }
+        // the shot is worked out as you aim: dots follow the start of its real flight through the air, with shadows on the grass
+        const o = S.sp.simulate(S.L, { p: v.p, over: v.over, angle: v.angle, sx: S.spot.x, sy: S.spot.y, wild: 0 }, S.T);
+        if (cheat) path(o); else arc(o, col);
         const word = v.over ? "Too much" : Math.round(v.p * 100) + "%"; text(word, clamp(q.x0, 60, w - 60), clamp(q.y0 - q.full - 22, 24, h - 24), small ? 20 : 26, col);
-        void st;
       }
     }
     const top = small ? 70 : w < 560 ? 150 : 104;

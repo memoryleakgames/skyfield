@@ -32,11 +32,15 @@ Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj
   The field goal gets hard fast after k 7: the first thing to tune if the playtest feels unfair.
 
 ## Shooting from any camera
-`EO.W.aimFrom` finds the ground direction whose on-screen direction matches the opposite of your pull, so you
-pull away from where you want it to go, as you see it. Aim dots are drawn on the grass so they read from any
-angle. From a side camera a small change on screen is a big change on the field: that's honest, but it's the
-first thing to watch in the owner's playtest. Power, the contact pad (curl and height) and "Too much" are
-Dad Sports' (`power()`, `read()`, `setSpot()` in `js/game.js`).
+The pull always means the same thing whatever the camera (owner, 9 Dec 2026): it's read as if you were on the
+Standard camera (`aimStd()` in `js/game.js`), so pulling straight down always shoots at the target. The first
+version read the pull relative to the camera you were watching from; the owner found that confusing.
+While you aim, the shot is simulated every frame and the first few meters of its real flight are drawn as dots
+in the air with shadows on the grass, so curl and height read from any angle.
+Path cheat (pause screen, saved as `endless-overtime-cheat`): draws the ball's whole path while you aim, through
+the wall, keeper and posts, gold if it goes in. Full points anyway, as in Cheat Day. A HUD tag shows it's on.
+Players blend between poses (`smooth()` in `js/figures.js`) instead of snapping.
+Power, the contact pad (curl and height) and "Too much" are Dad Sports' (`power()`, `read()`, `setSpot()`).
 
 Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,
 arrow keys and +/-. Touching any of them switches to Manual, which is remembered relative to the target line.

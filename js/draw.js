@@ -36,8 +36,8 @@
     const items = [];
     items.push({ d: w.depth([gx, Y + 0.6, 1]), f: () => goal(gx, L, line) });
     const done = o && t > o.when, scored = done && o.result === "goal";
-    for (const m of L.wall) { const z = o ? sp.jumpZ(L, m, t) : 0, hit = o && o.hits.includes(m) && t > 0.2; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { pose: scored ? "hips" : z > 0.04 ? "jump" : "wall", lift: z, gap: sp.turf, tilt: hit && !scored && t < 1.2 ? Math.sin(t * 9) * 0.12 : 0 }) }); }
-    items.push({ d: w.depth([kx, KY, 1]), f: () => keeper(o, t, kx, KY, sp) });
+    for (const m of L.wall) { const z = o ? sp.jumpZ(L, m, t) : 0, hit = o && o.hits.includes(m) && t > 0.2; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { key: m, pose: scored ? "hips" : z > 0.04 ? "jump" : "wall", lift: z, gap: sp.turf, tilt: hit && !scored && t < 1.2 ? Math.sin(t * 9) * 0.12 : 0 }) }); }
+    items.push({ d: w.depth([kx, KY, 1]), f: () => keeper(o, t, kx, KY, sp, L) });
     items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, b, sp.R); soccerBall(b, t, sp.R); } });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     return b;
@@ -50,7 +50,7 @@
     g.globalAlpha = 1; for (const s of [-1, 1]) w.line([gx + s * X, Y, 0], [gx + s * X, Y, H], 0.12, line); w.line([gx - X - 0.06, Y, H], [gx + X + 0.06, Y, H], 0.12, line);
     if (L.move) for (const s of [-1, 1]) { const q = w.project([gx + s * X, Y, 0.12]); if (q) { g.fillStyle = INK; g.beginPath(); g.arc(q.x, q.y, Math.max(3, 0.12 * q.k), 0, 7); g.fill(); } } // it's on wheels
   }
-  function keeper(o, t, kx, KY, sp) {
+  function keeper(o, t, kx, KY, sp, L) {
     let pose = "keep", tilt = 0, lift = 0;
     if (o) {
       const K = o.K, base = o.gX(K.tc) + K.off, gap = K.pred - base, dive = Math.abs(gap) > 0.55, s = Math.sign(gap), from = K.tc - 0.45;
@@ -58,7 +58,7 @@
       if (t > o.when + 0.2 && o.result === "keeper") { pose = "jump"; tilt = 0; lift = 0.2 * Math.abs(Math.sin(t * 8)); }
       if (t > o.when + 0.3 && o.result === "goal" && !(dive && t > from)) pose = "hips";
     }
-    F().figure([kx, KY, 0], { pose, tilt, lift, gap: sp.turf });
+    F().figure([kx, KY, 0], { key: L.keep, pose, tilt, lift, gap: sp.turf });
   }
 
   // ---------- Field goal ----------
@@ -73,7 +73,7 @@
     w.shadow([b[0], b[1]], sp.R * (1.4 - Math.min(0.6, b[2] * 0.1)), 0.22); w.shadow([gx, Y + 1], 0.25, 0.2);
     const items = [], good = o && t > o.when && o.result === "good";
     items.push({ d: w.depth([gx, Y, 4]), f: () => posts(gx, L, FGc) });
-    for (const m of L.rush) { const z = o ? sp.rushZ(L, m, t) : 0, up = o && t > 0.05; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { pose: good ? "hips" : up ? "jump" : "set", lift: z, gap: sp.turf }) }); }
+    for (const m of L.rush) { const z = o ? sp.rushZ(L, m, t) : 0, up = o && t > 0.05; items.push({ d: w.depth([m.x, m.y, 1]), f: () => F().figure([m.x, m.y, 0], { key: m, pose: good ? "hips" : up ? "jump" : "set", lift: z, gap: sp.turf }) }); }
     if (!o) items.push({ d: w.depth([0, 0, 0]) + 0.01, f: () => tee() });
     items.push({ d: w.depth(b) - 0.05, f: () => { ghosts(o, t, start, sp.R); football(b, t, sp.R, !!o); } });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());

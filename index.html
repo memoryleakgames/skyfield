@@ -21,7 +21,7 @@
 <div id="hud" hidden>
   <div id="lvl">Level 1</div>
   <div id="what"></div>
-  <div class="row"><span id="tries" role="img"></span><span class="sc">Score <b id="score">0</b></span></div>
+  <div class="row"><span id="tries" role="img"></span><span class="sc">Score <b id="score">0</b></span><span id="cheattag" class="tag" hidden>Path cheat</span></div>
 </div>
 <div id="tools" hidden>
   <button id="camb" type="button">Camera</button>
@@ -43,13 +43,15 @@
     <div class="acts">
       <button id="play" type="button" class="go big">Play <span id="best-mix" class="best"></span></button>
       <div class="warm"><button id="w-soccer" type="button">Free kick warm-up <span id="best-soccer" class="best"></span></button><button id="w-fg" type="button">Field goal warm-up <span id="best-fg" class="best"></span></button></div>
-      <p class="how">Pull back from anywhere and let go. The ball pad adds curl and height. Shoot from any camera, or drag the Look pad to move it.</p>
+      <p class="how">Pull back from anywhere and let go. The ball pad adds curl and height. Shoot from any camera, or drag the Look pad to move it. Pause for the path cheat.</p>
     </div>
   </div>
 </section>
 
 <section id="pause" class="screen" hidden>
-  <div class="card small"><h2>Paused</h2><p class="lede">Halftime oranges are on the table.</p><div class="acts row2"><button id="resume" type="button" class="go">Keep playing</button><button id="quit" type="button">Quit to menu</button></div></div>
+  <div class="card small"><h2>Paused</h2><p class="lede">Halftime oranges are on the table.</p>
+    <p class="cheatline"><button id="cheat" type="button" aria-pressed="false">Path cheat: off</button> Shows the ball's whole path while you aim. Full points anyway.</p>
+    <div class="acts row2"><button id="resume" type="button" class="go">Keep playing</button><button id="quit" type="button">Quit to menu</button></div></div>
 </section>
 
 <section id="over" class="screen" hidden>
