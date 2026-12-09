@@ -118,12 +118,14 @@
 
   // ---------- The target: a thin frame in the air ----------
   // corners in the plane y = Y; x from a to b, z from lo to hi
-  function frame(a, b, Y, lo, hi, col, lw, alpha, fill) {
-    const w = W(), g = w.V.ctx, C = [[a, Y, lo], [b, Y, lo], [b, Y, hi], [a, Y, hi]];
-    if (fill) { g.globalAlpha = fill; w.poly(C, col); }
-    g.globalAlpha = alpha === undefined ? 1 : alpha;
-    for (let i = 0; i < 4; i++) w.line(C[i], C[(i + 1) % 4], lw * 1.9, "rgba(20,20,40,0.55)");
-    for (let i = 0; i < 4; i++) w.line(C[i], C[(i + 1) % 4], lw, col);
+  // open: no top edge; the sides fade out upward instead (the field goal's uprights, which go on forever)
+  function frame(a, b, Y, lo, hi, col, lw, alpha, fill, open) {
+    const w = W(), g = w.V.ctx, C = [[a, Y, lo], [b, Y, lo], [b, Y, hi], [a, Y, hi]], A = alpha === undefined ? 1 : alpha, E = open ? [0, 1, 3] : [0, 1, 2, 3];
+    if (fill) { g.globalAlpha = fill; w.poly(C, col); if (open) for (let k = 0; k < 4; k++) { g.globalAlpha = fill * (1 - (k + 1) / 5); w.poly([[a, Y, hi + k * 1.2], [b, Y, hi + k * 1.2], [b, Y, hi + (k + 1) * 1.2], [a, Y, hi + (k + 1) * 1.2]], col); } }
+    g.globalAlpha = A;
+    for (const i of E) w.line(C[i], C[(i + 1) % 4], lw * 1.9, "rgba(20,20,40,0.55)");
+    for (const i of E) w.line(C[i], C[(i + 1) % 4], lw, col);
+    if (open) for (let k = 0; k < 6; k++) { g.globalAlpha = A * (1 - (k + 1) / 7); for (const x of [a, b]) w.line([x, Y, hi + k * 0.8], [x, Y, hi + (k + 1) * 0.8], lw, col); }
     g.globalAlpha = 1;
   }
   function pennants(a, b, Y, hi, wind, col, T) {
@@ -135,17 +137,18 @@
     const w = W(), Y = L.dist, a = gx - L.w, b = gx + L.w, done = o && t > o.when - 0.02;
     w.V.ctx.globalAlpha = 0.1; w.poly([[a, Y - 0.25, 0.004], [b, Y - 0.25, 0.004], [b, Y + 0.25, 0.004], [a, Y + 0.25, 0.004]], "#000"); w.V.ctx.globalAlpha = 1;
     windSign(P, L, T, gx, lo > 1 ? lo - 1.25 : hi + 1.1);
-    if (!done) { const pulse = 0.08 + 0.04 * Math.sin(T * 2.4); frame(a, b, Y, lo, hi, P.target, 0.07, 1, pulse); pennants(a, b, Y, hi, L.wind, P.target, T); return; }
+    const open = L.sport === "fg";
+    if (!done) { const pulse = 0.08 + 0.04 * Math.sin(T * 2.4); frame(a, b, Y, lo, hi, P.target, 0.07, 1, pulse, open); pennants(a, b, Y, hi, L.wind, P.target, T); return; }
     if (ok) {
       // it bursts: a bright flash, rings racing outward in the frame's plane, then the frame settles back glowing
       const u = Math.max(0, t - hitAt), cz = (lo + hi) / 2;
-      frame(a, b, Y, lo, hi, mixc("#FFFFFF", P.target, Math.min(1, u * 2.5)), 0.07 + 0.08 * Math.exp(-u * 5), 1, 0.55 * Math.exp(-u * 3) + 0.1);
-      for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const s = 1 + v * 1.6; frame(gx - L.w * s, gx + L.w * s, Y, cz - (cz - lo) * s, cz + (hi - cz) * s, P.target, 0.05, 1 - v / 1.1); }
+      frame(a, b, Y, lo, hi, mixc("#FFFFFF", P.target, Math.min(1, u * 2.5)), 0.07 + 0.08 * Math.exp(-u * 5), 1, 0.55 * Math.exp(-u * 3) + 0.1, open);
+      for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const s = 1 + v * 1.6; frame(gx - L.w * s, gx + L.w * s, Y, cz - (cz - lo) * s, cz + (hi - cz) * s, P.target, 0.05, 1 - v / 1.1, 0, open); }
       pennants(a, b, Y, hi, L.wind, P.target, T); return;
     }
     // a miss: the frame shivers, goes dull and sags a little
     const u = Math.max(0, t - o.when + 0.02), dull = mixc(P.target, "#8C8A9E", Math.min(1, u * 2.2)), sh = 0.18 * Math.sin(u * 22) * Math.exp(-u * 3.5), sag = 0.25 * (1 - Math.exp(-u * 2.5));
-    frame(a + sh, b + sh, Y, lo - sag, hi - sag * 1.2, dull, 0.06, 1 - 0.35 * Math.min(1, u), 0.05);
+    frame(a + sh, b + sh, Y, lo - sag, hi - sag * 1.2, dull, 0.06, 1 - 0.35 * Math.min(1, u), 0.05, open);
     pennants(a + sh, b + sh, Y, hi - sag * 1.2, L.wind, dull, T);
   }
   // A burst of square motes when the orb goes through (deterministic, so replays match)

@@ -100,7 +100,7 @@
   }
 
   // ================= Field goal =================
-  const FGT = 9.5; // top of the field goal frame
+  const FGT = 9.5; // where the drawn uprights fade out; the posts only deflect below this, the scoring plane has no top
   const FG = { vMin: 8, vMax: 31, ease: 1.15, drag: 0.004, curve: 0.13, mid: 18, low: 42, top: 14, over: 10, breeze: 0.06, bar: 3.05, top9: 9.5, start: 0.32 };
   function fgLayout(k, rnd) {
     const yards = Math.min(62, 20 + 3 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(4.5, 0.55 * k) * (0.3 + 0.7 * rnd()), dist = yards * 0.9144;
@@ -138,7 +138,7 @@
         if (!o.result) {
           if (Math.abs(d) < R + 0.1 && p[2] > FG.bar - 0.1 && p[2] < FGT) { o.doink = { t }; ev(t, "doink", 1); if (d < 0.05) { decide("good", t + 0.35); u[0] = -sd * 3; u[1] *= 0.3; } else { u[0] = sd * 3; u[1] *= -0.15; decide("doink", t + 0.3); } }
           else if (d < 0 && Math.abs(p[2] - FG.bar) < R + 0.08) { o.doink = { t }; ev(t, "doink", 1); if (p[2] > FG.bar - 0.02) { decide("good", t + 0.4); u[2] = 3.4; u[1] = 2.2; } else { u[2] = -1; u[1] *= -0.25; decide("doink", t + 0.3); } }
-          else if (d < 0 && p[2] >= FGT) decide("over", t + 0.15); // over the frame misses (owner, 9 Dec 2026)
+          // no top: anything between the uprights above the bar is good, however high (owner, 9 Dec 2026)
           else if (d < 0 && p[2] > FG.bar) { decide("good", t + 0.1); if (Math.abs(dx) < L.w * 0.25) o.bonus = "Center"; }
           else decide(d >= 0 && p[2] > FG.bar * 0.8 ? "wide" : "short", t + 0.15);
         }

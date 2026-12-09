@@ -38,7 +38,10 @@ football's end-over-end tumble), from data the physics stores in `o.spin`.
 - **The frame matches the realm**: soft frosted panels, rounded corners, no hard black outlines, in menus, buttons,
   HUD and on-canvas text. A deliberate exception to the studio brand frame for this game (owner accepted it).
 - **A miss just resets** for the next try after its short animation (tap to skip). Only a hit gets the replay bar.
-- **Field goal: over the frame is a miss** (top of the frame 9.5 m). Not real football, on purpose.
+- **Field goal: no top** (owner, 9 Dec 2026, reversing the earlier "over the frame is a miss"). Anything between the
+  uprights above the bar is good, however high, like real football. The uprights are drawn to 9.5 m and fade upward;
+  the posts only deflect the ball below that. Made field goals 2 to 4 times easier (grid share at levels 1/3/6/10/15/21:
+  22 / 11.8 / 5.8 / 2.2 / 0.46 / 0.48, was 9.7 / 3.4 / 1.4 / 0.65 / 0.24 / 0.26). Left untuned: still in the other sports' range.
 - **Path cheat stops at the target's plane.**
 - **Wind is obvious**: streaks blow across the field, chevrons above the free kick frame (below the field goal
   frame) point downwind, one per ~6 mph, plus bigger pennants.
