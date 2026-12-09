@@ -81,6 +81,17 @@ judge where it is.
   near the top, seen from a little above. At long range on a narrow phone the ring is small; Look zooms.
 - Fine power/aim/timing search: every level makeable (k24 about as hard as the chip shot's k24).
 
+## Bank shot (fifth sport, built 9 Dec 2026)
+A tall dark monolith blocks the straight line to the frame. Bounce the orb off a floating glass panel to one side and
+into the frame; a goal only counts if it banked first ("No bank" otherwise). Two banks is "Double bank +1". Dusk-blue
+palette, mint frame, pale glass panel that flashes when hit. The frame shows faintly through the monolith.
+- Levels (`bankLayout`): 17 to 26 yards; the frame and panel shrink; wind from k5, the panel slides along its face
+  from k6, the frame moves from k9. The panel is placed and angled so a straight bounce from the tee reaches the frame.
+- Tried and dropped: a frame floating up to 2 m. After a bank the orb is falling or rolling, so it went under almost
+  every time and levels past 12 were impossible. The frame stays on the ground.
+- Fine search: every level makeable (about 0.2% to 0.6% of a power/aim/curl/height grid at k12 to k24).
+- Standard camera is high (pitch 0.42) so the panel, monolith and frame are all in view, also on a phone held upright.
+
 ## How it plays
 - One sport per run (owner, 9 Dec 2026): the menu has a button per sport and each run is endless levels of that
   sport. No mixed main event. Each sport has its own best (`endless-overtime-best`, keyed by sport id).
@@ -138,7 +149,6 @@ Not yet: a real phone (touch pull and two-finger look, iPhone audio), the owner'
 
 ## Next
 1. New sports, all approved by the owner (9 Dec 2026), built realm-first (chip shot done, see above):
-   - Bank shot: bounce off a floating panel into the frame (the most puzzle-like).
    Suggested, not yet approved: Thread the needle (pass through 2-3 frames in order; curl is the game),
    ramp roll (roll up a ramp into scoring rings), disc (flattened orb, big curl), knockdown (needs block physics).
    Batting held back: it's a timing game, close to the time pressure the suite avoids.

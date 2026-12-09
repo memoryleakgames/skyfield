@@ -8,7 +8,7 @@
 
   // ---------- The run ----------
   // One sport per run, chosen on the menu (owner, 9 Dec 2026); each keeps its own best
-  const MODES = { soccer: { name: "Free kick", sports: ["soccer"] }, fg: { name: "Field goal", sports: ["fg"] }, chip: { name: "Chip shot", sports: ["chip"] }, hoop: { name: "Hoop", sports: ["hoop"] } };
+  const MODES = { soccer: { name: "Free kick", sports: ["soccer"] }, fg: { name: "Field goal", sports: ["fg"] }, chip: { name: "Chip shot", sports: ["chip"] }, hoop: { name: "Hoop", sports: ["hoop"] }, bank: { name: "Bank shot", sports: ["bank"] } };
   const S = { mode: "menu", run: null, L: null, sp: null, o: null, t: 0, T: 0, T0: 0, spot: { x: 0, y: 0.1 }, pull: null, msg: "", sub: "", tip: "", news: "", newsT: 0, best: store.get("best", {}) };
   function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; startLevel(); show(null); }
   function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
@@ -60,7 +60,11 @@
       case "target": return { t: [G[0] * 0.4, G[1] * 0.4, 1.2], yaw: yaw + Math.PI - 0.3, pitch: 0.16, d: d * 0.6 + Math.max(8, fit(12)) };
       case "drone": return fly ? { t: [clamp(b[0], G[0] - 12, G[0] + 12), clamp(b[1], 0, G[1] + 4), Math.min(b[2] * 0.5, 4)], yaw, pitch: fg ? 0.4 : 0.55, d: fg ? 20 : 15, rate: 3 } : { t: [G[0] * 0.5, G[1] * 0.5, fg ? 3 : 0], yaw, pitch: fg ? 0.42 : 0.62, d: Math.max(d * 0.75 + 12, fit(d * 0.5 + 10)) };
       case "manual": return null;
-      default: if (S.sp.id === "hoop") { const c = hoopCam(); return { t: at(c.u, c.z + (fly ? Math.max(0, Math.min(b[2], 14) - S.L.z) * 0.3 : 0)), yaw, pitch: c.pitch, d: c.d }; }
+      default: if (S.sp.id === "bank") { // wide enough to keep the panel, the monolith and the frame in view
+        const P = S.L.panel, c = [(P.x + G[0]) * 0.3, d * 0.35, 1 + (fly ? Math.max(0, Math.min(b[2], 8) - 2) * 0.3 : 0)], span = Math.abs(P.x - G[0]) + 6;
+        return { t: c, yaw, pitch: 0.42, d: Math.max(14, d * 0.85, fit(span) * 0.6) };
+      }
+        if (S.sp.id === "hoop") { const c = hoopCam(); return { t: at(c.u, c.z + (fly ? Math.max(0, Math.min(b[2], 14) - S.L.z) * 0.3 : 0)), yaw, pitch: c.pitch, d: c.d }; }
         if (S.sp.id === "chip") return { t: at(Math.min(9, d * 0.42), 1 + Math.max(0, S.L.h) * 0.5 + (fly ? Math.max(0, Math.min(b[2], 12) - 3) * 0.3 : 0)), yaw, pitch: 0.24, d: Math.max(13, d * 0.42) };
         return S.sp.id === "fg" ? { t: at(8, 1.8 + (fly ? Math.max(0, Math.min(b[2], 16) - 3) * 0.55 : 0)), yaw, pitch: 0.06, d: 16 } : { t: at(Math.min(6.5, d * 0.35), 0.6), yaw, pitch: 0.13, d: 10.5 };
     }
@@ -200,7 +204,7 @@
   }
   function path(o) {
     // the cheat: the ball's whole path, wall, keeper and posts included. Gold means it goes in.
-    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = S.sp.id === "hoop" ? Math.ceil((o.cross ? o.cross.t : o.rim ? o.rim.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : S.sp.id === "chip" ? Math.ceil((o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
+    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = S.sp.id === "bank" ? Math.ceil((o.bank ? o.bank.t + 0.15 : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : S.sp.id === "hoop" ? Math.ceil((o.cross ? o.cross.t : o.rim ? o.rim.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : S.sp.id === "chip" ? Math.ceil((o.land ? o.land.t : o.hitAt.length ? o.hitAt[0].t : o.when) * 60) : o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
     const g = W.V.ctx, good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
     const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
     const out = "rgba(20,16,40,0.4)"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);

@@ -77,6 +77,7 @@
       for (const sd of [-1, 1]) { const dx = p[0] - (gx + sd * (L.w + 0.06)), dy = p[1] - L.dist, d = Math.hypot(dx, dy); if (d < R + 0.06 && p[2] < L.h + 0.06) bounce([dx / d, dy / d, 0], R + 0.06 - d, t); }
       { const dz = p[2] - L.h - 0.06, dy = p[1] - L.dist, d = Math.hypot(dz, dy); if (Math.abs(p[0] - gx) < L.w + 0.1 && d < R + 0.06) bounce([0, dy / d, dz / d], R + 0.06 - d, t); }
       // Over the line
+      for (const bz of L.z0 > 0 ? [L.z0, top] : [top]) { const dz = p[2] - bz, dy = p[1] - L.dist, d = Math.hypot(dz, dy); if (Math.abs(p[0] - gx) < L.w + 0.1 && d < R + 0.06) { const n = [dy / d, dz / d], dn = u[1] * n[0] + u[2] * n[1]; p[1] += n[0] * (R + 0.06 - d); p[2] += n[1] * (R + 0.06 - d); if (dn < 0) { u[1] -= 1.6 * dn * n[0]; u[2] -= 1.6 * dn * n[1]; ev(t, "post", -dn / 12); } } }
       if (!o.cross && y0 < L.dist && p[1] >= L.dist) {
         o.cross = { t, x: p[0], z: p[2] }; const dx = Math.abs(p[0] - gx);
         if (dx < L.w && p[2] < L.h) { net = true; if (!o.result) { decide("goal", t + 0.1); if (dx > L.w * 0.62 && p[2] > L.h * 0.55) o.bonus = "Corner"; } }
@@ -309,6 +310,86 @@
     return L.yards + " yards";
   }
 
+  // ================= Bank shot (owner, 9 Dec 2026) =================
+  // A tall monolith blocks the straight line to the frame. Bounce the orb off a floating glass panel to one side and
+  // into the frame. It only counts if it banks first. The panel and monolith drawn in realm.js are these same shapes.
+  const BK = { e: 0.86, thick: 0.05 };
+  function bankLayout(k, rnd) {
+    const dist = Math.min(24, 16 + 0.5 * k), w = Math.max(0.9, 1.8 - 0.05 * k), h = Math.max(1.2, 2.2 - 0.04 * k), z0 = 0;
+    const side = rnd() < 0.5 ? -1 : 1, gx = -side * (0.3 + rnd() * 1.2), yb = dist * 0.55, bw = Math.min(2.6, 1.4 + w * 0.6), bh = z0 + h + 0.8;
+    // the panel: off to the side, before the monolith, angled so a straight bounce from the tee reaches the frame's middle
+    const py = dist * (0.36 + rnd() * 0.1), pz = 1.4 + z0 * 0.9, pw = Math.max(1.6, 3.2 - 0.07 * k), ph = Math.max(1.6, 2.8 - 0.05 * k);
+    let px = side * (4.2 + rnd() * 1.5 + Math.min(2, 0.1 * k));
+    const clear = x => { const u = (yb - py) / (dist - py), xb = x + (gx - x) * u; return Math.abs(xb - gx * yb / dist) > bw + 0.9; };
+    for (let i = 0; i < 40 && !clear(px); i++) px += side * 0.25;
+    const toO = [-px, -py], toF = [gx - px, dist - py], lo = Math.hypot(toO[0], toO[1]), lf = Math.hypot(toF[0], toF[1]);
+    const nx = toO[0] / lo + toF[0] / lf, ny = toO[1] / lo + toF[1] / lf, nl = Math.hypot(nx, ny);
+    return {
+      sport: "bank", k, dist, yards: Math.round(dist / 0.9144), gx, w, h, z0, block: { x: gx * yb / dist, y: yb, hw: bw, hd: 0.5, h: bh },
+      panel: { x: px, y: py, z: pz, n: [nx / nl, ny / nl], w: pw, h: ph, slide: k >= 6 ? { amp: Math.min(1.2, 0.3 + 0.08 * (k - 6)), per: 4.5, ph: rnd() * 6.28 } : null },
+      wind: k >= 5 ? (rnd() < 0.5 ? -1 : 1) * Math.min(12, 2 * (k - 4)) : 0,
+      move: k >= 9 ? { amp: Math.min(1.6, 0.4 + 0.12 * (k - 9)), per: 5, ph: rnd() * 6.28 } : null
+    };
+  }
+  // the panel's center at time T (it slides along its own face from level 7)
+  function panelAt(L, T) { const P = L.panel, t = [-P.n[1], P.n[0]], s = P.slide ? P.slide.amp * Math.sin(T * 2 * Math.PI / P.slide.per + P.slide.ph) : 0; return { c: [P.x + t[0] * s, P.y + t[1] * s, P.z], t, n: P.n }; }
+  function bankSim(L, s, T0) {
+    const off = Math.min(1, Math.hypot(s.sx, s.sy)); let v = (SOC.vMin + (SOC.vMax - SOC.vMin) * s.p) * (1 - 0.08 * off * off);
+    const loft = (SOC.mid + (s.sy > 0 ? SOC.low : SOC.top) * s.sy + (s.over ? SOC.over : 0)) * D2R; let spin = -s.sx * (s.over ? 0.5 : 1);
+    if (s.over) { v *= 1.08; spin += (s.wild || 0.6) * 1.4; } const spin0 = spin;
+    const gX = t => L.gx + slide(L, T0 + t), p = [0, 0, R], u = [v * Math.cos(loft) * Math.sin(s.angle), v * Math.cos(loft) * Math.cos(s.angle), v * Math.sin(loft)];
+    const o = { sport: "bank", pts: [p.slice()], ev: [{ t: 0, what: "kick", v: s.p }], result: "", when: 0, end: 0, hits: [], hitAt: [], gX, cross: null, bonus: "", bank: null, banks: 0, T0 };
+    const ev = (t, what, vv) => o.ev.push({ t, what, v: vv }), decide = (r, t) => { if (!o.result) { o.result = r; o.when = t; } };
+    const B = L.block; let net = false, lastP = -1;
+    for (let i = 1; i <= 7 / DT; i++) {
+      const t = i * DT, sp = Math.hypot(u[0], u[1], u[2]), hs = Math.hypot(u[0], u[1]), y0 = p[1], air = p[2] > R + 0.01 || u[2] > 0.2, c = net ? 0 : SOC.curve * spin * (air ? 1 : 0.35);
+      let ax = -SOC.drag * sp * u[0] + c * u[1] + (air ? SOC.wind * L.wind : 0), ay = -SOC.drag * sp * u[1] - c * u[0];
+      if (!air && hs > 0) { const f = net ? 7 : 3; ax -= f * u[0] / hs; ay -= f * u[1] / hs; }
+      u[0] += ax * DT; u[1] += ay * DT; u[2] += (-9.8 - SOC.drag * sp * u[2]) * DT; for (let j = 0; j < 3; j++) p[j] += u[j] * DT; spin *= 1 - 0.2 * DT;
+      if (p[2] < R) { p[2] = R; if (u[2] < -1) { ev(t, "ground", -u[2] / 10); u[2] *= -0.5; u[0] *= 0.82; u[1] *= 0.82; spin *= 0.6; } else u[2] = 0; }
+      // the glass panel: a thin plate; the orb bounces off it like a mirror
+      if (!net) { const q = panelAt(L, T0 + t), P = L.panel, d = [p[0] - q.c[0], p[1] - q.c[1], p[2] - q.c[2]], ln = d[0] * q.n[0] + d[1] * q.n[1], lt = d[0] * q.t[0] + d[1] * q.t[1];
+        const cl = [clamp(lt, -P.w / 2, P.w / 2), clamp(d[2], -P.h / 2, P.h / 2), clamp(ln, -BK.thick, BK.thick)], g = [lt - cl[0], d[2] - cl[1], ln - cl[2]], dist = Math.hypot(g[0], g[1], g[2]);
+        if (dist < R && dist > 1e-6) {
+          const nl = [g[0] / dist, g[1] / dist, g[2] / dist], N = [q.t[0] * nl[0] + q.n[0] * nl[2], q.t[1] * nl[0] + q.n[1] * nl[2], nl[1]];
+          for (let j = 0; j < 3; j++) p[j] += N[j] * (R - dist);
+          const dn = u[0] * N[0] + u[1] * N[1] + u[2] * N[2];
+          if (dn < 0) { for (let j = 0; j < 3; j++) u[j] -= (1 + BK.e) * dn * N[j]; spin *= 0.5; if (t - lastP > 0.08) { ev(t, "post", -dn / 12); lastP = t; o.banks++; if (!o.bank) o.bank = { t, p: p.slice() }; } }
+        }
+      }
+      // the monolith
+      if (!net && !o.hits.length && toBox(p, [B.x, B.y, B.h / 2], B.hw, B.hd, B.h / 2, 0) < R) {
+        o.hits.push(B); o.hitAt.push({ t, p: p.slice() }); ev(t, "thump", sp / 20); u[1] = -Math.abs(u[1]) * 0.25; u[0] *= 0.5; u[2] = u[2] * 0.3 + 0.6; spin = 0; p[1] = Math.min(p[1], B.y - B.hd - R - 0.01); decide("block", t + 0.25);
+      }
+      // the frame's edges, then through it
+      const gx = gX(t), top = L.z0 + L.h;
+      for (const sd of [-1, 1]) { const dx = p[0] - (gx + sd * (L.w + 0.06)), dy = p[1] - L.dist, d = Math.hypot(dx, dy); if (d < R + 0.06 && p[2] > L.z0 - 0.06 && p[2] < top + 0.06) { const n = [dx / d, dy / d], dn = u[0] * n[0] + u[1] * n[1]; p[0] += n[0] * (R + 0.06 - d); p[1] += n[1] * (R + 0.06 - d); if (dn < 0) { u[0] -= 1.6 * dn * n[0]; u[1] -= 1.6 * dn * n[1]; ev(t, "post", -dn / 12); } } }
+      for (const bz of L.z0 > 0 ? [L.z0, top] : [top]) { const dz = p[2] - bz, dy = p[1] - L.dist, d = Math.hypot(dz, dy); if (Math.abs(p[0] - gx) < L.w + 0.1 && d < R + 0.06) { const n = [dy / d, dz / d], dn = u[1] * n[0] + u[2] * n[1]; p[1] += n[0] * (R + 0.06 - d); p[2] += n[1] * (R + 0.06 - d); if (dn < 0) { u[1] -= 1.6 * dn * n[0]; u[2] -= 1.6 * dn * n[1]; ev(t, "post", -dn / 12); } } }
+      if (!o.cross && y0 < L.dist && p[1] >= L.dist) {
+        o.cross = { t, x: p[0], z: p[2] }; const dx = Math.abs(p[0] - gx);
+        if (dx < L.w && p[2] > L.z0 && p[2] < top) { if (o.banks) { net = true; decide("goal", t + 0.1); if (o.banks > 1) o.bonus = "Double bank"; } else decide("nobank", t + 0.2); }
+        else decide(p[2] >= top ? "over" : p[2] <= L.z0 ? "under" : "wide", t + 0.2);
+      }
+      if (net && p[1] > L.dist + 1) { p[1] = L.dist + 1; u[1] *= -0.1; u[0] *= 0.5; }
+      if (i % 4 === 0) o.pts.push(p.slice());
+      const still = !air && Math.hypot(u[0], u[1]) < 0.35;
+      if (still && !o.result) decide("short", t);
+      if (o.result && (still || t > o.when + 1.9)) break;
+      if (!o.result && (p[1] > L.dist + 30 || p[1] < -20 || Math.abs(p[0]) > 60)) decide("wide", t);
+    }
+    if (!o.result) decide("short", o.pts.length / 60);
+    o.end = o.when + 1.9; spinInfo(o, s, spin0); return o;
+  }
+  function bankNews(L, P) {
+    if (!P) return "Bank shot";
+    if (L.move && !P.move) return "The frame moves";
+    if (L.panel.slide && !P.panel.slide) return "The panel slides";
+    if (L.wind && !P.wind) return "Wind";
+    if (L.panel.w < P.panel.w - 0.2 && L.k % 2 === 0) return "Smaller panel";
+    if (L.w < P.w - 0.08) return "Smaller frame";
+    return "Farther";
+  }
+
   // ================= What changed this level (plain words, owner 9 Dec 2026: no jokes, a calm time passer) =================
   function socNews(L, P) {
     if (!P) return "Free kick";
@@ -328,14 +409,15 @@
     if (Math.abs(L.wind) > Math.abs(P.wind) + 4) return "Stronger wind";
     return L.yards + " yards";
   }
-  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post", off: "Rolled off", long: "Long", low: "Too low", rim: "Off the rim" };
+  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post", off: "Rolled off", long: "Long", low: "Too low", rim: "Off the rim", nobank: "No bank", under: "Under" };
   function missLine(o) { return MISS[o.result] || "Miss"; }
 
   EO.SPORTS = {
     soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, BOX, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
     fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, rushH, BOX, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" },
     chip: { id: "chip", name: "Chip shot", layout: chipLayout, simulate: chipSim, news: chipNews, R, ok: r => r === "on", hit: "Landed", floatZ, onOct, target: (L, T) => [L.gx + slide(L, T), L.dist, L.h] },
-    hoop: { id: "hoop", name: "Hoop", layout: hoopLayout, simulate: hoopSim, news: hoopNews, R, ok: r => r === "in", hit: "In", floatZ, onOct, TUBE: HP.tube, target: (L, T) => [L.gx + slide(L, T), L.dist, L.z] }
+    hoop: { id: "hoop", name: "Hoop", layout: hoopLayout, simulate: hoopSim, news: hoopNews, R, ok: r => r === "in", hit: "In", floatZ, onOct, TUBE: HP.tube, target: (L, T) => [L.gx + slide(L, T), L.dist, L.z] },
+    bank: { id: "bank", name: "Bank shot", layout: bankLayout, simulate: bankSim, news: bankNews, R, ok: r => r === "goal", hit: "Goal", panelAt, target: (L, T) => [L.gx + slide(L, T), L.dist, L.z0 + L.h / 2] }
   };
   EO.slide = slide; EO.missLine = missLine;
 })(typeof window !== "undefined" ? window : globalThis);

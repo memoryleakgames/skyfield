@@ -8,6 +8,7 @@
   const PAL = {
     soccer: { skyTop: "#1E2548", skyMid: "#8E79A8", skyLow: "#F0B49A", sun: "#FFE3C4", sea: "#8D7BAA", haze: "#E4D6EA", top: "#F4EEE3", lip: "#D9CDE2", rock: "#5C4E84", deep: "#3B315C", inlay: "#E6DACA", block: "#3A3358", target: "#6FF2CF", deco: "#B7A6CC", decoRock: "#6E5F95" },
     chip: { skyTop: "#2E1B3A", skyMid: "#B9789A", skyLow: "#FFD3A6", sun: "#FFF0D8", sea: "#B48AA8", haze: "#F2DDE8", top: "#F7F1EA", lip: "#EBD5DE", rock: "#7A4F73", deep: "#4E2F4C", inlay: "#EADFD5", block: "#3E2A47", target: "#7FD8FF", deco: "#D5B3C8", decoRock: "#8A6283" },
+    bank: { skyTop: "#1B2240", skyMid: "#4E6F8F", skyLow: "#E7C79B", sun: "#FFF1D6", sea: "#6E8299", haze: "#E3DCCF", top: "#F1EEE6", lip: "#DCD5C6", rock: "#5B5F7A", deep: "#363A55", inlay: "#E2DCCD", block: "#2A2D45", target: "#7CF0C9", glass: "#9FD8F0", glassEdge: "#D8F6FF", deco: "#B9B4C4", decoRock: "#6B6E8A" },
     hoop: { skyTop: "#0E1A2E", skyMid: "#2E5A7A", skyLow: "#9BD3D0", sun: "#F2F7FF", sea: "#4F7F93", haze: "#CFE8EA", top: "#EEF3F2", lip: "#CFE0E3", rock: "#3E5D73", deep: "#233A4D", inlay: "#DDE6E6", block: "#1D2E3D", target: "#FFB86B", deco: "#8FB2BF", decoRock: "#4E7286" },
     fg: { skyTop: "#123B55", skyMid: "#6FA6B4", skyLow: "#F5CFA0", sun: "#FFF0CF", sea: "#7FA9A6", haze: "#DCEBE5", top: "#F3F4EC", lip: "#CFE0D8", rock: "#4F7770", deep: "#2F4C48", inlay: "#E0E3D6", block: "#26393F", target: "#FF8E78", deco: "#A9C6BE", decoRock: "#5D857D" }
   };
@@ -321,6 +322,36 @@
     if (miss && !o.hits.length) puff(at(o, o.when), u);
     return b;
   }
+  // ---------- Bank shot ----------
+  // A tall monolith blocks the straight line; bounce the orb off the floating glass panel into the frame
+  function bank(st) {
+    const { L, o, t, T, sp } = st, w = W(), g = w.V.ctx, P = PAL.bank, b = EO.BALL.at(o, t, [0, 0, sp.R]), gx = o ? o.gX(t) : L.gx + EO.slide(L, T), Y = L.dist, B = L.block;
+    field(P, L, T, Math.max(16, Math.abs(L.panel.x) + 6)); motes(P, L, T);
+    const ok = o && o.result === "goal", hitAt = ok && o.cross ? o.cross.t : 99, dir = o && o.dir ? o.dir : [0, 1];
+    const q = sp.panelAt(L, o ? o.T0 + t : T), PW = L.panel.w / 2, PH = L.panel.h / 2;
+    const hB = o && o.hits.length ? o.hitAt[0] : null, rB = struck(hB ? t - hB.t : -1, dir);
+    w.shadow([B.x, B.y], B.hw * 1.1, 0.14); w.shadow([q.c[0], q.c[1]], PW * 0.8, 0.1 / (1 + q.c[2] * 0.3)); w.shadow([b[0], b[1]], sp.R * (1.2 - Math.min(0.6, b[2] * 0.12)), 0.2);
+    const items = [];
+    items.push({ d: w.depth([gx, Y + 0.3, 1]), f: () => target(P, L, o, t, T, gx, L.z0, L.z0 + L.h, ok, hitAt) });
+    items.push({ d: w.depth([B.x, B.y, B.h / 2]), f: () => block([B.x + rB.dx * 0.4, B.y + rB.dy * 0.4, 0], B.hw * 2, B.hd * 2, B.h, 0, lit(P.block, rB.glow), undefined, rB.pitch * 0.3) });
+    if (hB) items.push({ d: w.depth(hB.p) - 0.1, f: () => zap(hB.p, t - hB.t) });
+    // the panel: tinted glass with a bright edge; it flashes when the orb banks off it
+    const u = o && o.bank && t > o.bank.t ? t - o.bank.t : -1, flash = u >= 0 ? Math.exp(-u * 4) : 0;
+    const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [q.c[0] + q.t[0] * PW * i, q.c[1] + q.t[1] * PW * i, q.c[2] + PH * j]);
+    items.push({ d: w.depth(q.c), f: () => {
+      g.globalAlpha = 0.28 + 0.4 * flash; w.poly(C, flash > 0.05 ? mixc(P.target, "#FFFFFF", flash) : P.glass); g.globalAlpha = 1;
+      for (let i = 0; i < 4; i++) { w.line(C[i], C[(i + 1) % 4], 0.12, "rgba(10,20,40,0.45)"); w.line(C[i], C[(i + 1) % 4], 0.06, mixc(P.glassEdge, "#FFFFFF", flash)); }
+      w.line([q.c[0] - q.t[0] * PW * 0.6, q.c[1] - q.t[1] * PW * 0.6, q.c[2] + PH * 0.55], [q.c[0] - q.t[0] * PW * 0.2, q.c[1] - q.t[1] * PW * 0.2, q.c[2] + PH * 0.85], 0.05, "rgba(255,255,255,0.6)");
+      if (u >= 0 && u < 0.6) zap(o.bank.p, u);
+    } });
+    items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, hitAt, false) });
+    items.sort((p, q2) => q2.d - p.d).forEach(i => i.f());
+    // the frame shows faintly through the monolith, so you always know where it is
+    if (!(o && t > o.when)) frame(gx - L.w, gx + L.w, Y, L.z0, L.z0 + L.h, P.target, 0.05, 0.35);
+    if (ok && o.cross) burst([o.cross.x, Y, o.cross.z], t - hitAt, [P.target, ORB.fill, "#FFFFFF"]);
+    if (o && !ok && !o.hits.length && t > o.when) puff(at(o, o.when), t - o.when);
+    return b;
+  }
   // The target marks on the small island: a glowing ring just inside its edge and a small center spot (+1).
   // Idle it breathes; when the orb settles it flashes and rings race out; on a miss it goes dull.
   function padMarks(P, L, o, t, T, gx, ok, miss) {
@@ -337,5 +368,5 @@
     if (ok) for (const k of [0, 0.18]) { const v = u - k; if (v <= 0 || v > 1.1) continue; const Q = oct(0.86 + v * 1.4); g.globalAlpha = 1 - v / 1.1; for (let i = 0; i < 8; i++) w.line(Q[i], Q[(i + 1) % 8], 0.06, P.target); g.globalAlpha = 1; }
   }
 
-  EO.REALM = { soccer, fg, chip, hoop, PAL };
+  EO.REALM = { soccer, fg, chip, hoop, bank, PAL };
 })();
