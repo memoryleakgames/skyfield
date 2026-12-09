@@ -67,7 +67,7 @@ long or wide all drop into the mist. Resting in the small center circle is "Cent
 - Checked with a fine power/aim/timing search (`scratchpad`, not kept): every level is makeable, including k24.
 - Main event now cycles free kick, field goal, chip shot. Warm-up button on the menu. Dusk-rose palette with a sky-blue
   target ring. The path cheat stops at the first touchdown (or where a miss is decided).
-- Known: when the orb falls off the far side of the target island it is still drawn in front of the rock.
+- Once the orb drops below an island's top on its far side, it isn't drawn (owner: disappearing is fine).
 
 ## How it plays
 - Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
@@ -92,6 +92,9 @@ While you aim, the shot is simulated every frame and the first few meters of its
 in the air with shadows on the grass, so curl and height read from any angle.
 Path cheat (pause screen, saved as `endless-overtime-cheat`): draws the ball's whole path while you aim, through
 the wall, keeper and posts, gold if it goes in. Full points anyway, as in Cheat Day. A HUD tag shows it's on.
+Contact pad on touch screens (owner, 9 Dec 2026: a finger hides the small pad): touching it opens a big copy (the
+loupe) above the pad, or beside it on short sideways screens, and the dot follows the finger's movement at the loupe's
+scale instead of jumping under the fingertip. A mouse still clicks straight onto the small pad.
 Power, the contact pad (curl and height) and "Too much" are Dad Sports' (`power()`, `read()`, `setSpot()`).
 
 Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,

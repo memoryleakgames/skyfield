@@ -280,7 +280,10 @@
       items.push({ d: w.depth([m.x, m.y, z]), f: () => block([m.x + r.dx, m.y + r.dy, z - 0.45], 0.9, 0.9, 0.9, 0, lit(P.block, r.glow), undefined, r.pitch) });
       if (h) items.push({ d: w.depth(h.p) - 0.1, f: () => zap(h.p, t - h.t) });
     }
-    items.push({ d: w.depth(b) - 0.05, f: () => orb(o, t, b, sp.R, ok, 99, false) });
+    // Once the orb drops below an island's top on the far side of it, the rock hides it (owner: disappearing is fine)
+    const dB = w.depth(b), behindPad = b[2] < Hh - 0.05 && b[1] > Y - A && dB > w.depth([gx, Y, Hh]);
+    const behindHome = b[2] < -0.05 && b[1] < L.home.y1 + 0.5 && dB > w.depth([0, (L.home.y0 + L.home.y1) / 2, 0]);
+    if (!behindPad && !behindHome) items.push({ d: dB - 0.05, f: () => orb(o, t, b, sp.R, ok, 99, false) });
     items.sort((p, q) => q.d - p.d).forEach(i => i.f());
     if (ok) burst(at(o, o.when), t - o.when, [P.target, ORB.fill, "#FFFFFF"]);
     if (miss && !o.hits.length) puff(at(o, o.when), t - o.when);
