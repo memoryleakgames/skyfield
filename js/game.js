@@ -1,10 +1,11 @@
-// Endless Overtime (working title): the run, levels, input, cameras and the screens around them.
+// Skyfield (named 9 Dec 2026; was Endless Overtime): the run, levels, input, cameras and the screens around them.
 // Input is Dad Sports' pull-back shot and contact-spot pad. New: you can shoot from any camera angle.
 (function () {
   "use strict";
   const W = EO.W, SP = EO.SPORTS, SND = EO.SND, $ = id => document.getElementById(id), clamp = W.clamp;
   const cv = $("c"), calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const store = { get(k, d) { try { const v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("endless-overtime-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+  // saved as skyfield-*; reads the old endless-overtime-* keys once so play-test bests carry over
+  const store = { get(k, d) { try { let v = localStorage.getItem("skyfield-" + k); if (v === null) v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("skyfield-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
   // ---------- The run ----------
   // One sport per run, chosen on the menu (owner, 9 Dec 2026); each keeps its own best

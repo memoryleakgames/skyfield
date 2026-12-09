@@ -1,5 +1,5 @@
-# Endless Overtime (working title)
+# Skyfield
 
-Free kicks and field goals that never end, in a 3D pictogram world you can watch from any camera. A MemoryLeak Games game.
+Free kicks, field goals, chip shots, hoops and bank shots that never end, on floating islands in the mist. A MemoryLeak Games game.
 
 Run locally: `python -m http.server 8000` in this folder. Notes: `NOTES.md`.

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   let ac = null, out = null, noise = null, wind = null, muted = false;
-  try { muted = localStorage.getItem("endless-overtime-mute") === "1"; } catch (e) { /* private mode */ }
+  try { muted = (localStorage.getItem("skyfield-mute") ?? localStorage.getItem("endless-overtime-mute")) === "1"; } catch (e) { /* private mode */ }
   function unlock() {
     if (muted) return;
     try {
@@ -50,7 +50,7 @@
     if (!wind) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = "lowpass"; b.frequency.value = 500; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(); wind = { g, b }; }
     const a = Math.min(0.09, Math.abs(mph) * 0.004); wind.g.gain.setTargetAtTime(a, ac.currentTime, 0.4); wind.b.frequency.setTargetAtTime(350 + Math.abs(mph) * 18, ac.currentTime, 0.4);
   }
-  function mute(m) { muted = m; try { localStorage.setItem("endless-overtime-mute", m ? "1" : "0"); } catch (e) { /* fine */ } if (ac) (m ? ac.suspend() : ac.resume()).catch(() => {}); if (!m) unlock(); }
+  function mute(m) { muted = m; try { localStorage.setItem("skyfield-mute", m ? "1" : "0"); } catch (e) { /* fine */ } if (ac) (m ? ac.suspend() : ac.resume()).catch(() => {}); if (!m) unlock(); }
   document.addEventListener("visibilitychange", () => { if (ac) (document.hidden || muted ? ac.suspend() : ac.resume()).catch(() => {}); });
   EO.SND = { unlock, play, setWind, mute, get muted() { return muted; } };
 })();

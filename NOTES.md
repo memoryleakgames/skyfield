@@ -1,8 +1,12 @@
-# Endless Overtime (working title): where it stands (9 Dec 2026)
+# Skyfield: where it stands (9 Dec 2026)
 
 A story-free arcade suite on Dad Sports' physics: floating ball, invisible player, pull back and let go.
-Levels never end and each one turns one dial a notch. Folder `sports-suite/` until the name is settled
-(rename the folder, `manifest.webmanifest`, the `<title>` and the `endless-overtime-*` save keys together).
+Levels never end and each one turns one dial a notch.
+**Name: Skyfield** (owner, 9 Dec 2026). Was "Endless Overtime" (working title). Also considered: One More Shot (an
+abandoned VR clay-shooting game has that exact name), Cloud League (owner didn't like it). No game is called Skyfield;
+search results are dominated by the Skyfield Python astronomy library and an iPad astronomy app, so people may need
+"Skyfield game". Saves are now `skyfield-*` (the old `endless-overtime-*` keys are still read as a fallback).
+The folder is still `sports-suite/`: rename it to `skyfield/` when the repo is created (repo and URL `/skyfield/`).
 No GitHub repo yet. Ask the owner before creating one and before every push.
 
 Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj1vRKvwV4 (the arcade bar, tip and analytics are blocked there; fine).
@@ -114,7 +118,7 @@ palette, mint frame, pale glass panel that flashes when hit. The frame shows fai
 
 ## How it plays
 - One sport per run (owner, 9 Dec 2026): the menu has a button per sport and each run is endless levels of that
-  sport. No mixed main event. Each sport has its own best (`endless-overtime-best`, keyed by sport id).
+  sport. No mixed main event. Each sport has its own best (`skyfield-best`, keyed by sport id).
 - Three tries per run; the third miss ends it.
 - Score: 1 per level, +1 for a top-corner goal or a field goal down the middle.
 - Difficulty per sport (k = how many times you've seen that sport), in `layout()` in `js/sports.js`:
@@ -134,7 +138,7 @@ Standard camera (`aimStd()` in `js/game.js`), so pulling straight down always sh
 version read the pull relative to the camera you were watching from; the owner found that confusing.
 While you aim, the shot is simulated every frame and the first few meters of its real flight are drawn as dots
 in the air with shadows on the grass, so curl and height read from any angle.
-Path cheat (pause screen, saved as `endless-overtime-cheat`): draws the ball's whole path while you aim, through
+Path cheat (pause screen, saved as `skyfield-cheat`): draws the ball's whole path while you aim, through
 the wall, keeper and posts, gold if it goes in. Full points anyway, as in Cheat Day. A HUD tag shows it's on.
 Contact pad on touch screens (owner, 9 Dec 2026: a finger hides the small pad, and dragging from the corner couldn't
 reach the loupe's right side): tap the pad to open a big copy (the loupe) in the middle of the screen (low on short
@@ -158,7 +162,7 @@ Plain classic scripts, one namespace `EO`. No build step.
 - `js/realm.js`: each sport's island, target, blocks and orb, sorted far to near. `js/ball.js`: `at()` (ball
   position at time t) and the spinning orb.
 - `js/game.js`: the run, cameras, input, screens. `EO.GAME` is exposed for console testing.
-- `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Mute saved as `endless-overtime-mute`.
+- `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Mute saved as `skyfield-mute`.
 - Taps reach links: only touches on the canvas are prevented (the Dad Sports home-link bug can't happen).
 - `tools/make_icons.py` draws the icons. `mockups/` holds the early look and figure review pages (history).
 
