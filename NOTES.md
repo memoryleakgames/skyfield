@@ -5,6 +5,8 @@ Levels never end and each one turns one dial a notch. Folder `sports-suite/` unt
 (rename the folder, `manifest.webmanifest`, the `<title>` and the `endless-overtime-*` save keys together).
 No GitHub repo yet. Ask the owner before creating one and before every push.
 
+Private playable copy (phone testing): https://claude.ai/artifact/Qu2tkTLt2WH3Kj1vRKvwV4 (the arcade bar, tip and analytics are blocked there; fine).
+
 ## What the owner decided
 - 9 Dec 2026: look A (pictogram poster) is closest, but the first figures' round stick ends looked odd.
 - 9 Dec 2026: figure style **F** (one solid ink body, tapered limbs, wedge feet, a thin gap of field color
