@@ -67,7 +67,7 @@
       // Over the line
       if (!o.cross && y0 < L.dist && p[1] >= L.dist) {
         o.cross = { t, x: p[0], z: p[2] }; const dx = Math.abs(p[0] - gx);
-        if (dx < L.w && p[2] < L.h) { net = true; if (!o.result) { decide("goal", t + 0.1); if (dx > L.w * 0.62 && p[2] > L.h * 0.55) o.bonus = "Top corner"; } }
+        if (dx < L.w && p[2] < L.h) { net = true; if (!o.result) { decide("goal", t + 0.1); if (dx > L.w * 0.62 && p[2] > L.h * 0.55) o.bonus = "Corner"; } }
         else decide(p[2] >= L.h ? "over" : "wide", t + 0.2);
       }
       if (net) {
@@ -87,6 +87,7 @@
   }
 
   // ================= Field goal =================
+  const FGT = 9.5; // top of the field goal frame
   const FG = { vMin: 8, vMax: 31, ease: 1.15, drag: 0.004, curve: 0.13, mid: 18, low: 42, top: 14, over: 10, breeze: 0.06, bar: 3.05, top9: 9.5, start: 0.32 };
   function fgLayout(k, rnd) {
     const yards = Math.min(62, 20 + 3 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(4.5, 0.55 * k) * (0.3 + 0.7 * rnd()), dist = yards * 0.9144;
@@ -121,9 +122,10 @@
       if (!o.cross && old < L.dist && p[1] >= L.dist) {
         const gx = gX(t), dx = p[0] - gx, sd = Math.sign(dx) || 1, d = Math.abs(dx) - L.w; o.cross = { t, d, z: p[2], dx };
         if (!o.result) {
-          if (Math.abs(d) < R + 0.1 && p[2] > FG.bar - 0.1 && p[2] < FG.top9) { o.doink = { t }; ev(t, "doink", 1); if (d < 0.05) { decide("good", t + 0.35); u[0] = -sd * 3; u[1] *= 0.3; } else { u[0] = sd * 3; u[1] *= -0.15; decide("doink", t + 0.3); } }
+          if (Math.abs(d) < R + 0.1 && p[2] > FG.bar - 0.1 && p[2] < FGT) { o.doink = { t }; ev(t, "doink", 1); if (d < 0.05) { decide("good", t + 0.35); u[0] = -sd * 3; u[1] *= 0.3; } else { u[0] = sd * 3; u[1] *= -0.15; decide("doink", t + 0.3); } }
           else if (d < 0 && Math.abs(p[2] - FG.bar) < R + 0.08) { o.doink = { t }; ev(t, "doink", 1); if (p[2] > FG.bar - 0.02) { decide("good", t + 0.4); u[2] = 3.4; u[1] = 2.2; } else { u[2] = -1; u[1] *= -0.25; decide("doink", t + 0.3); } }
-          else if (d < 0 && p[2] > FG.bar) { decide("good", t + 0.1); if (Math.abs(dx) < L.w * 0.25) o.bonus = "Down the middle"; }
+          else if (d < 0 && p[2] >= FGT) decide("over", t + 0.15); // over the frame misses (owner, 9 Dec 2026)
+          else if (d < 0 && p[2] > FG.bar) { decide("good", t + 0.1); if (Math.abs(dx) < L.w * 0.25) o.bonus = "Center"; }
           else decide(d >= 0 && p[2] > FG.bar * 0.8 ? "wide" : "short", t + 0.15);
         }
       }
@@ -140,43 +142,31 @@
     o.end = Math.min(o.pts.length / 60, o.when + 1.8); spinInfo(o, s, spin0); return o;
   }
 
-  // ================= What's new each level (plain words for the banner) =================
+  // ================= What changed this level (plain words, owner 9 Dec 2026: no jokes, a calm time passer) =================
   function socNews(L, P) {
-    if (!P) return "Free kick. Curl it with the dot.";
-    if (L.move && !P.move) return "The goal is on wheels now. Nobody can say why.";
-    if (L.wind && !P.wind) return "Now there's wind. Of course there's wind.";
-    if (L.wall.length > P.wall.length) return "One more in the wall. He heard there was pizza.";
-    if (L.jump && !P.jump) return "The wall jumps now. Someone told them they could.";
-    if (L.w < P.w - 0.05) return ["The goal got smaller. Budget cuts.", "The goal shrank in the wash.", "Smaller goal. It's the economy."][L.k % 3];
-    if (L.keep.speed > P.keep.speed) return "The keeper had a second coffee.";
-    return "A little farther back.";
+    if (!P) return "Free kick";
+    if (L.move && !P.move) return "The target moves";
+    if (L.wind && !P.wind) return "Wind";
+    if (L.wall.length > P.wall.length) return L.wall.length + " blockers";
+    if (L.jump && !P.jump) return "Blockers jump";
+    if (L.w < P.w - 0.05) return "Smaller target";
+    if (L.keep.speed > P.keep.speed) return "Faster keeper";
+    return "Farther";
   }
   function fgNews(L, P) {
-    if (!P) return "Field goal. Pull back, let go, aim between the posts.";
-    if (L.move && !P.move) return "The posts are on a trailer now. It's a long story.";
-    if (L.rush.length > P.rush.length) return L.rush.length === 1 ? "Someone is rushing the kick now. He's very tall." : "One more guy rushing. He brought his own snacks.";
-    if (L.w < P.w - 0.05 && L.k % 3 === 0) return "The uprights got closer together. Rent went up.";
-    if (Math.abs(L.wind) > Math.abs(P.wind) + 4) return "The wind picked up. Hold onto your hat.";
-    return L.yards + " yards. A little farther back.";
+    if (!P) return "Field goal";
+    if (L.move && !P.move) return "The target moves";
+    if (L.rush.length > P.rush.length) return L.rush.length === 1 ? "1 blocker" : L.rush.length + " blockers";
+    if (L.w < P.w - 0.05 && L.k % 3 === 0) return "Narrower target";
+    if (Math.abs(L.wind) > Math.abs(P.wind) + 4) return "Stronger wind";
+    return L.yards + " yards";
   }
-
-  const MISS = {
-    wall: ["The wall did its one job.", "Right into the wall. They're very proud.", "The wall would like you to know it was there."],
-    keeper: ["The keeper guessed right. Lucky guess.", "Saved. The keeper is going to talk about this for weeks.", "The keeper got a hand to it. Show-off."],
-    wide: ["The goal moved. Probably.", "Wide. The grass was uneven.", "Just wide. The sun was in everyone's eyes."],
-    over: ["Over. Somebody check the parking lot.", "Into the stands. Someone wanted a souvenir.", "Over the bar. It was a little too inspiring."],
-    short: ["It ran out of steam. It's been a long week.", "Short. The ball needed a nap."],
-    block: ["Blocked. Somebody's arm was in the way.", "He got a finger on it. Very rude."],
-    doink: ["Doink. Very loud. Not good.", "Off the upright. You'll hear that one in your sleep."],
-    fgwide: ["Wide. The wind changed its mind.", "No good. The posts were a little to the left. They moved.", "Wide. Someone sneezed in the stands."],
-    fgshort: ["Short. The ball got tired.", "Short. The air was very thick today."]
-  };
-  const RANDOM = a => a[Math.floor(Math.random() * a.length)];
-  function missLine(o) { const r = o.result; if (o.sport === "fg") return RANDOM(r === "wide" ? MISS.fgwide : r === "short" ? MISS.fgshort : MISS[r] || MISS.fgwide); return RANDOM(MISS[r] || MISS.wide); }
+  const MISS = { wall: "Blocked", keeper: "Saved", wide: "Wide", over: "Over", short: "Short", block: "Blocked", doink: "Off the post" };
+  function missLine(o) { return MISS[o.result] || "Miss"; }
 
   EO.SPORTS = {
-    soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal!", jumpZ, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
-    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "It's good!", rushZ, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" }
+    soccer: { id: "soccer", name: "Free kick", layout: socLayout, simulate: socSim, news: socNews, R, ok: r => r === "goal", hit: "Goal", jumpZ, target: (L, T) => [L.gx + slide(L, T), L.dist, 1.1], sky: "#FFC845", turf: "#22AA3A", stripe: "rgba(0,0,0,0.07)", line: "#FAF7F0" },
+    fg: { id: "fg", name: "Field goal", layout: fgLayout, simulate: fgSim, news: fgNews, R, ok: r => r === "good", hit: "Good", rushZ, FG, target: (L, T) => [L.gx + slide(L, T), L.dist, 4.5], sky: "#3DA5F4", turf: "#FF6B57", stripe: "rgba(0,0,0,0.06)", line: "#FAF7F0" }
   };
   EO.slide = slide; EO.missLine = missLine;
 })(typeof window !== "undefined" ? window : globalThis);

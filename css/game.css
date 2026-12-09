@@ -65,7 +65,26 @@ h2 { font: 800 28px/1.1 Rubik, system-ui, sans-serif; margin: 0 0 6px; } h2 b { 
 .cheatline button { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; }
 #cheattag { margin-left: 8px; background: var(--sun); color: #000; border: 2px solid #000; font-size: 11px; font-weight: 700; padding: 1px 6px; }
 
-/* The realm look has a dark sky: light HUD text */
-body.realm, body.realm html { background: #232B4F; }
-body.realm #hud { color: #fff; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0,0,0,0.5); }
-body.realm #tries i { border-color: #fff; background: transparent; } body.realm #tries i:not(.used) { background: #FFE7A3; border-color: #000; }
+/* ---------- The realm look (owner, 9 Dec 2026): the frame matches the world, soft frosted panels instead of the
+   studio's hard outlines. A deliberate exception to the brand frame for this game. ---------- */
+body.realm { --r-ink: #2B2540; --r-glass: rgba(250,247,240,0.78); --r-line: rgba(43,37,64,0.14); --r-orb: #FFE7A3; --r-mint: #6FF2CF; background: #1E2548; }
+body.realm button { border: 1px solid var(--r-line); border-radius: 12px; background: var(--r-glass); color: var(--r-ink); font-weight: 600; box-shadow: 0 6px 18px rgba(20,16,40,0.22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform .12s, background .12s; }
+body.realm button:active { transform: scale(0.97); box-shadow: 0 3px 10px rgba(20,16,40,0.2); }
+body.realm button.go { background: var(--r-orb); border-color: rgba(208,138,42,0.35); }
+body.realm button[aria-pressed=true] { background: var(--r-mint); }
+body.realm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body.realm .screen { background: rgba(20,16,40,0.28); }
+body.realm .card { background: var(--r-glass); border: 1px solid rgba(255,255,255,0.6); border-radius: 22px; box-shadow: 0 18px 50px rgba(20,16,40,0.35); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: var(--r-ink); }
+body.realm h1 { font-weight: 700; letter-spacing: -0.02em; } body.realm h2 { font-weight: 700; } body.realm h2 b { color: var(--r-ink); -webkit-text-stroke: 0; }
+body.realm .lede { color: rgba(43,37,64,0.8); } body.realm .how, body.realm .dry { color: rgba(43,37,64,0.6); }
+body.realm #hud { color: #fff; text-shadow: 0 1px 8px rgba(20,16,40,0.6); }
+body.realm #lvl { font-weight: 700; } body.realm .sc, body.realm .sc b { font-weight: 600; }
+body.realm #tries i { border: 0; width: 10px; height: 10px; background: var(--r-orb); box-shadow: 0 0 8px rgba(255,231,163,0.9); }
+body.realm #tries i.used { background: rgba(255,255,255,0.25); box-shadow: none; opacity: 1; }
+body.realm #tools button { min-height: 34px; border-radius: 17px; padding: 0 14px; }
+body.realm #cams { background: var(--r-glass); border: 1px solid rgba(255,255,255,0.6); border-radius: 16px; box-shadow: 0 12px 30px rgba(20,16,40,0.3); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+body.realm #cams button { box-shadow: none; }
+body.realm #scrub { background: var(--r-glass); border: 1px solid rgba(255,255,255,0.6); border-radius: 18px; box-shadow: 0 8px 24px rgba(20,16,40,0.25); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+body.realm #scrub button { box-shadow: none; border-radius: 12px; }
+body.realm #time { accent-color: var(--r-ink); }
+body.realm #cheattag { background: var(--r-mint); border: 0; border-radius: 8px; color: var(--r-ink); }

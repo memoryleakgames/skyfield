@@ -6,8 +6,8 @@
   "use strict";
   const W = () => EO.W, B = () => EO.BALL;
   const PAL = {
-    soccer: { skyTop: "#232B4F", skyMid: "#8E79A8", skyLow: "#F0B49A", sun: "#FFE3C4", mist: "#D8C3D3", mistLow: "#B59FC0", top: "#EEE6D8", inlay: "#E1D3C0", side: "#A893B8", under: "#6D5E8C", block: "#3A3358", target: "#6FF2CF", deco: "#C9B8D6" },
-    fg: { skyTop: "#17455E", skyMid: "#6FA6B4", skyLow: "#F5CFA0", sun: "#FFF0CF", mist: "#CFE0D8", mistLow: "#9FBFB8", top: "#E9EBE0", inlay: "#D9DDCD", side: "#8FB0A6", under: "#56766F", block: "#26393F", target: "#FF8E78", deco: "#B7CFC8" }
+    soccer: { skyTop: "#1E2548", skyMid: "#8E79A8", skyLow: "#F0B49A", sun: "#FFE3C4", sea: "#8D7BAA", haze: "#E4D6EA", top: "#F4EEE3", lip: "#D9CDE2", rock: "#5C4E84", deep: "#3B315C", inlay: "#E6DACA", block: "#3A3358", target: "#6FF2CF", deco: "#B7A6CC", decoRock: "#6E5F95" },
+    fg: { skyTop: "#123B55", skyMid: "#6FA6B4", skyLow: "#F5CFA0", sun: "#FFF0CF", sea: "#7FA9A6", haze: "#DCEBE5", top: "#F3F4EC", lip: "#CFE0D8", rock: "#4F7770", deep: "#2F4C48", inlay: "#E0E3D6", block: "#26393F", target: "#FF8E78", deco: "#A9C6BE", decoRock: "#5D857D" }
   };
   const ORB = { fill: "#FFE7A3", band: "#D08A2A", glow: "rgba(255,231,163,0.55)" };
   const LIGHT = [-0.35, -0.55, 0.76];
@@ -38,17 +38,18 @@
     F[1].col = shade(col, 0.22); // the lit top
     solid(F, at(0, 0, cz), col, alpha);
   }
-  // A floating island: an octagon slab with a rock point underneath
-  function island(x0, x1, y0, y1, z, P, depth) {
-    const ch = Math.min(3, (x1 - x0) * 0.2, (y1 - y0) * 0.2), top = [[x0 + ch, y0], [x1 - ch, y0], [x1, y0 + ch], [x1, y1 - ch], [x1 - ch, y1], [x0 + ch, y1], [x0, y1 - ch], [x0, y0 + ch]];
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, T = top.map(([x, y]) => [x, y, z]), d = depth || 1.1, inset = 0.85;
-    const Bt = top.map(([x, y]) => [cx + (x - cx) * inset, cy + (y - cy) * inset, z - d]), tip = [cx + (x1 - x0) * 0.06, cy - (y1 - y0) * 0.05, z - d - Math.max(4, (x1 - x0) * 0.35)];
-    const faces = [];
-    for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; faces.push({ pts: [Bt[i], Bt[j], tip] }); }
-    solid(faces, [cx, cy, z - d - 1], P.under);
-    const sides = []; for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; sides.push({ pts: [T[i], T[j], Bt[j], Bt[i]] }); }
-    return { T, sides, mid: [cx, cy, z - d / 2] };
+  // A floating island: a pale lip, a thick rock body, then rock tapering to a point. Returns the top and the parts to draw.
+  function island(x0, x1, y0, y1, z, cols, scale) {
+    const k = scale || 1, ch = Math.min(3, (x1 - x0) * 0.2, (y1 - y0) * 0.2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const top = [[x0 + ch, y0], [x1 - ch, y0], [x1, y0 + ch], [x1, y1 - ch], [x1 - ch, y1], [x0 + ch, y1], [x0, y1 - ch], [x0, y0 + ch]];
+    const ring = (inset, dz, wob) => top.map(([x, y], i) => [cx + (x - cx) * inset * (1 + (wob ? (Math.sin(i * 2.3 + x0) * wob) : 0)), cy + (y - cy) * inset * (1 + (wob ? Math.cos(i * 1.7 + y0) * wob : 0)), z - dz * k]);
+    const T = ring(1, 0), A = ring(1, 0.45), Bd = ring(0.94, 3.2, 0.02), C = ring(0.62, 6.5, 0.05), tip = [cx + (x1 - x0) * 0.05, cy - (y1 - y0) * 0.04, z - Math.max(11, (x1 - x0) * 0.45) * k];
+    const band = (P, Q, col) => Array.from({ length: 8 }, (_, i) => ({ pts: [P[i], P[(i + 1) % 8], Q[(i + 1) % 8], Q[i]], col }));
+    const lower = [...band(Bd, C, cols.deep), ...Array.from({ length: 8 }, (_, i) => ({ pts: [C[i], C[(i + 1) % 8], tip], col: cols.deep }))];
+    return { T, lip: band(T, A, cols.lip), body: band(A, Bd, cols.rock), lower, mid: [cx, cy, z - 4 * k], foot: [x0, x1, y0, y1] };
   }
+  // shade each face by its own color
+  function faces(list, mid) { for (const f of list) { const c = f.col; f.col = null; solid([f], mid, c); f.col = c; } }
 
   function sky(P, T) {
     const w = W(), g = w.V.ctx, E = w.V.E, h = norm([E.f[0], E.f[1], 0]), vz = dot(h, E.f), hy = vz > 0.05 ? E.cy - dot(h, E.u) / vz * E.F : -1e4;
@@ -56,30 +57,59 @@
     g.fillStyle = gr; g.fillRect(0, 0, w.V.W, w.V.H);
     const s = w.project([E.pos[0] + 300, E.pos[1] + 900, E.pos[2] + 120]); if (s) { g.globalAlpha = 0.85; g.fillStyle = P.sun; g.beginPath(); g.arc(s.x, s.y, Math.max(18, w.V.H * 0.06), 0, 7); g.fill(); g.globalAlpha = 1; }
     // the sea of mist, then a few far islands drifting in it
-    w.poly([[-600, -600, -5], [600, -600, -5], [600, 900, -5], [-600, 900, -5]], P.mistLow);
+    w.poly([[-600, -600, -14], [600, -600, -14], [600, 900, -14], [-600, 900, -14]], P.sea);
+    // darker toward the edges of the screen, so the island stands out from the space around it
+    const R = Math.hypot(w.V.W, w.V.H) * 0.62, vg = g.createRadialGradient(w.V.W / 2, w.V.H * 0.55, R * 0.25, w.V.W / 2, w.V.H * 0.55, R);
+    vg.addColorStop(0, "rgba(12,10,32,0)"); vg.addColorStop(1, "rgba(12,10,32,0.42)"); g.fillStyle = vg; g.fillRect(0, 0, w.V.W, w.V.H);
     void T;
   }
   function decor(P, L, T) {
     const spots = [[-46, L.dist * 0.4, -1.5, 9], [52, L.dist * 0.75, -0.5, 7], [-30, L.dist + 48, 1, 12], [34, -38, -2.5, 8], [-70, L.dist + 10, 2, 6]];
     const w = W(); spots.sort((a, b) => w.depth(b) - w.depth(a));
-    for (const [x, y, z, r] of spots) { const bob = Math.sin(T * 0.35 + x) * 0.4, I = island(x - r, x + r, y - r * 0.7, y + r * 0.7, z + bob, P, 0.8); solid(I.sides, I.mid, P.deco); w.poly(I.T, shade(P.deco, 0.25)); }
+    for (const [x, y, z, r] of spots) {
+      const bob = Math.sin(T * 0.35 + x) * 0.4, I = island(x - r, x + r, y - r * 0.7, y + r * 0.7, z + bob, { lip: P.deco, rock: P.decoRock, deep: shade(P.decoRock, -0.2) }, 0.6);
+      faces(I.lower, I.mid); faces(I.body, I.mid); faces(I.lip, I.mid); w.poly(I.T, shade(P.deco, 0.3));
+    }
   }
-  function mist(P, T) { const w = W(); w.V.ctx.globalAlpha = 0.55; w.poly([[-600, -600, -1.6], [600, -600, -1.6], [600, 900, -1.6], [-600, 900, -1.6]], P.mist); w.V.ctx.globalAlpha = 1; void T; }
-  // drifting motes: they blow with the wind, so you can see it
+  function mist(P) { const w = W(); w.V.ctx.globalAlpha = 0.3; w.poly([[-600, -600, -5], [600, -600, -5], [600, 900, -5], [-600, 900, -5]], P.haze); w.V.ctx.globalAlpha = 1; }
+  // Drifting motes. With wind they stream as streaks across the field, so it's obvious which way and how hard.
   function motes(P, L, T) {
-    const w = W(), g = w.V.ctx, span = L.dist + 16; g.fillStyle = "#FFFFFF";
-    for (let i = 0; i < 34; i++) { const x = ((hash(i) * 40 + T * (0.4 + L.wind * 0.35)) % 40 + 40) % 40 - 20 + L.gx * 0.5, y = hash(i + 50) * span - 6, z = 0.4 + hash(i + 90) * 6 + Math.sin(T * 0.8 + i) * 0.2, q = w.project([x, y, z]); if (!q) continue; g.globalAlpha = 0.5; g.beginPath(); g.arc(q.x, q.y, Math.max(1, q.k * 0.03), 0, 7); g.fill(); }
+    const w = W(), g = w.V.ctx, span = L.dist + 16, wind = L.wind || 0, sp = 0.4 + Math.abs(wind) * 0.55, dir = Math.sign(wind) || 1, len = Math.min(3.5, Math.abs(wind) * 0.14);
+    g.strokeStyle = "#FFFFFF"; g.fillStyle = "#FFFFFF"; g.lineCap = "round";
+    for (let i = 0; i < (wind ? 70 : 34); i++) {
+      const x = ((hash(i) * 44 + T * sp * dir) % 44 + 44) % 44 - 22 + L.gx * 0.5, y = hash(i + 50) * span - 6, z = 0.4 + hash(i + 90) * 7 + Math.sin(T * 0.8 + i) * 0.2, q = w.project([x, y, z]); if (!q) continue;
+      g.globalAlpha = wind ? 0.7 : 0.5;
+      if (!len) { g.beginPath(); g.arc(q.x, q.y, Math.max(1, q.k * 0.03), 0, 7); g.fill(); continue; }
+      const e = w.project([x - dir * len, y, z]); if (!e) continue; g.lineWidth = Math.max(1.5, q.k * 0.05); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(q.x, q.y); g.stroke();
+    }
     g.globalAlpha = 1;
+  }
+  // Wind chevrons floating above the target: they point and flow with the wind, one per 6 mph or so
+  function windSign(P, L, T, gx, z) {
+    const wind = L.wind || 0; if (!wind) return; const w = W(), d = Math.sign(wind), n = Math.min(5, 1 + Math.floor(Math.abs(wind) / 6)), Y = L.dist, s = 0.75, flow = (T * (0.8 + Math.abs(wind) * 0.05)) % 1;
+    for (let i = 0; i < n; i++) {
+      const x = gx + d * ((i - (n - 1) / 2) * 1.3 + flow * 1.3), fade = i === n - 1 ? 1 - flow : i === 0 ? Math.min(1, flow * 2 + 0.3) : 1;
+      w.V.ctx.globalAlpha = 0.9 * fade;
+      w.poly([[x - d * s, Y, z + s], [x, Y, z], [x - d * s, Y, z - s], [x - d * s * 0.55, Y, z - s], [x + d * s * 0.45, Y, z], [x - d * s * 0.55, Y, z + s]], P.target);
+    }
+    w.V.ctx.globalAlpha = 1;
   }
   function field(P, L, T, wide) {
     const w = W(), x0 = Math.min(-wide, L.gx - wide), x1 = Math.max(wide, L.gx + wide), y0 = -9, y1 = L.dist + 7;
-    sky(P, T); decor(P, L, T);
-    const I = island(x0, x1, y0, y1, 0, P, 1.2); mist(P, T); solid(I.sides, I.mid, P.side); w.poly(I.T, P.top);
-    // faint inlaid tiles and a lane toward the target
+    sky(P, T);
+    const I = island(x0, x1, y0, y1, 0, P, 1);
+    // the island's shadow on the sea of mist, far below
+    w.V.ctx.globalAlpha = 0.16; w.poly(I.T.map(p => [p[0] + 6, p[1] + 9, -13.9]), "#140F28"); w.V.ctx.globalAlpha = 1;
+    decor(P, L, T);
+    faces(I.lower, I.mid); mist(P); faces(I.body, I.mid); faces(I.lip, I.mid);
+    w.poly(I.T, P.top);
+    // a bright rim round the edge, faint inlaid tiles and a lane toward the target
+    const g = w.V.ctx; for (let i = 0; i < 8; i++) w.line(I.T[i], I.T[(i + 1) % 8], 0.08, "rgba(255,255,255,0.8)");
     for (let y = -6; y < y1 - 1; y += 3) w.chalk([x0 + 1.5, y, 0], [x1 - 1.5, y, 0], 0.05, "rgba(0,0,0,0.05)");
     for (let x = Math.ceil(x0 / 3) * 3; x < x1 - 1; x += 3) w.chalk([x, y0 + 1.5, 0], [x, y1 - 1.5, 0], 0.05, "rgba(0,0,0,0.05)");
     w.chalk([0, 0, 0], [L.gx, L.dist, 0], 0.9, P.inlay);
     w.poly(Array.from({ length: 16 }, (_, i) => [Math.cos(i / 16 * 6.283) * 0.55, Math.sin(i / 16 * 6.283) * 0.55, 0.003]), shade(P.inlay, -0.06));
+    void g;
   }
 
   // ---------- The target: a thin frame in the air ----------
@@ -93,12 +123,13 @@
     g.globalAlpha = 1;
   }
   function pennants(a, b, Y, hi, wind, col, T) {
-    const w = W(), d = Math.sign(wind), len = 0.3 + Math.abs(wind) * 0.05, flap = Math.sin(T * 8) * 0.06 * Math.min(1, Math.abs(wind) / 8);
-    for (const x of [a, b]) { if (!wind) { w.poly([[x, Y, hi], [x, Y, hi + 0.5], [x + 0.05, Y, hi + 0.5]], col); continue; } w.poly([[x, Y, hi + 0.05], [x + d * len, Y + flap, hi + 0.25], [x, Y, hi + 0.45]], col); }
+    const w = W(), d = Math.sign(wind), len = 0.5 + Math.abs(wind) * 0.07, flap = Math.sin(T * 8) * 0.1 * Math.min(1, Math.abs(wind) / 8);
+    for (const x of [a, b]) { if (!wind) { w.poly([[x, Y, hi], [x, Y, hi + 0.5], [x + 0.05, Y, hi + 0.5]], col); continue; } w.poly([[x, Y, hi + 0.02], [x + d * len, Y + flap, hi + 0.32], [x, Y, hi + 0.62]], col); }
   }
   function target(P, L, o, t, T, gx, lo, hi, ok, hitAt) {
     const w = W(), Y = L.dist, a = gx - L.w, b = gx + L.w, done = o && t > o.when - 0.02;
     w.V.ctx.globalAlpha = 0.1; w.poly([[a, Y - 0.25, 0.004], [b, Y - 0.25, 0.004], [b, Y + 0.25, 0.004], [a, Y + 0.25, 0.004]], "#000"); w.V.ctx.globalAlpha = 1;
+    windSign(P, L, T, gx, lo > 1 ? lo - 1.25 : hi + 1.1);
     if (!done) { const pulse = 0.08 + 0.04 * Math.sin(T * 2.4); frame(a, b, Y, lo, hi, P.target, 0.07, 1, pulse); pennants(a, b, Y, hi, L.wind, P.target, T); return; }
     if (ok) {
       // it bursts: a bright flash, rings racing outward in the frame's plane, then the frame settles back glowing

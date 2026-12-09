@@ -32,9 +32,23 @@ Two looks, switched on the pause screen and saved as `endless-overtime-look`. Sa
 Both balls show spin (`js/ball.js`): bands on the ball turn about the real spin axis (curl, backspin, the
 football's end-over-end tumble), from data the physics stores in `o.spin`.
 
+## Owner decisions, 9 Dec 2026 (second round)
+- **No jokes.** "A more minimalistic time passer": all copy is plain (level changes like "Smaller target",
+  results like "Goal", "Wide", "Saved", "2 tries left"). This departs from the studio's dry-humor tone on purpose.
+- **The frame matches the realm**: soft frosted panels, rounded corners, no hard black outlines, in menus, buttons,
+  HUD and on-canvas text. A deliberate exception to the studio brand frame for this game (owner accepted it).
+  The poster look keeps the studio frame.
+- **A miss just resets** for the next try after its short animation (tap to skip). Only a hit gets the replay bar.
+- **Field goal: over the frame is a miss** (top of the frame 9.5 m). Not real football, on purpose.
+- **Path cheat stops at the target's plane.**
+- **Wind is obvious**: streaks blow across the field, chevrons above the free kick frame (below the field goal
+  frame) point downwind, one per ~6 mph, plus bigger pennants.
+- **The island has thickness**: pale lip, thick rock body, rock tapering to a point, a bright rim, its shadow on
+  the sea of mist far below, and a darker vignette so the island stands out from the space around it.
+
 ## How it plays
 - Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
-- Three mulligans per run; the third miss ends it. A miss blames the situation, never the player.
+- Three tries per run; the third miss ends it.
 - Score: 1 per level, +1 for a top-corner goal or a field goal down the middle.
 - Difficulty per sport (k = how many times you've seen that sport), in `layout()` in `js/sports.js`:
   - Free kick: farther (17 to 30 m), off to the side, smaller goal (to 42%), 3 to 6 in the wall, the wall jumps

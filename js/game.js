@@ -15,15 +15,16 @@
   function startLevel() {
     const r = S.run, { id, k } = levelOf(r, r.level), sp = SP[id], prev = r.made[id];
     S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : 0.1 };
-    S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back from anywhere, then let go" : "";
+    S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back and release" : "";
     $("after").hidden = true; hud(); SND.setWind(S.L.wind); placeManual();
   }
   function retry() { S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; $("after").hidden = true; }
   function finish() {
     const o = S.o, r = S.run, ok = S.sp.ok(o.result); S.mode = "result";
-    if (ok) { r.score += 1 + (o.bonus ? 1 : 0); S.msg = S.sp.hit; S.sub = o.bonus ? o.bonus + ": +1" : ""; SND.play("cheer"); }
-    else { r.left--; S.msg = EO.missLine(o); S.sub = r.left ? r.left === 1 ? "Last mulligan coming up" : r.left + " mulligans left" : ""; SND.play("aww"); }
-    hud(); const b = $("next"); b.textContent = ok ? "Next level" : r.left ? "Try again" : "See the score"; $("after").hidden = false;
+    if (ok) { r.score += 1 + (o.bonus ? 1 : 0); S.msg = S.sp.hit; S.sub = o.bonus ? o.bonus + " +1" : ""; SND.play("cheer"); }
+    else { r.left--; S.msg = EO.missLine(o); S.sub = r.left ? r.left === 1 ? "1 try left" : r.left + " tries left" : ""; SND.play("aww"); }
+    // a miss just resets for another try; only a hit gets the replay bar (owner, 9 Dec 2026)
+    hud(); $("next").textContent = "Next level"; $("after").hidden = true;
     store.set("shot", 1);
   }
   function next() {
@@ -32,16 +33,15 @@
   }
   function over() {
     const r = S.run, was = S.best[r.kind] || 0, nb = r.score > was; if (nb) { S.best[r.kind] = r.score; store.set("best", S.best); }
-    S.mode = "over"; $("after").hidden = true; SND.play("over"); $("oscore").textContent = r.score; $("olevel").textContent = "You reached level " + r.level + " of " + MODES[r.kind].name.toLowerCase() + ".";
-    $("obest").textContent = nb ? (was ? "New best. The old one was " + was + "." : "That's your first best. It's on the fridge.") : was ? "Your best is " + was + "." : "No best yet. There's always more overtime.";
-    $("oline").textContent = ["Overtime is over. The field needs mowing anyway.", "Three mulligans, all used responsibly.", "The janitor would like to lock up now."][Math.floor(Math.random() * 3)];
+    S.mode = "over"; $("after").hidden = true; SND.play("over"); $("oscore").textContent = r.score; $("olevel").textContent = MODES[r.kind].name + " · level " + r.level;
+    $("obest").textContent = nb ? "New best" : "Best " + was; $("oline").textContent = "";
     show("over");
   }
   function hud() {
     const r = S.run; if (!r) return; const L = S.L;
     $("lvl").textContent = "Level " + r.level; $("score").textContent = r.score;
     let what = S.sp.name; if (S.sp.id === "fg") what += " · " + L.yards + " yards"; what += L.wind ? " · Wind " + Math.abs(L.wind) + " mph " + (L.wind < 0 ? "←" : "→") : " · No wind"; $("what").textContent = what;
-    $("tries").textContent = ""; for (let i = 0; i < 3; i++) { const s = document.createElement("i"); if (i >= r.left) s.className = "used"; $("tries").append(s); } $("tries").setAttribute("aria-label", r.left + " mulligans left");
+    $("tries").textContent = ""; for (let i = 0; i < 3; i++) { const s = document.createElement("i"); if (i >= r.left) s.className = "used"; $("tries").append(s); } $("tries").setAttribute("aria-label", r.left + " tries left");
   }
 
   // ---------- Cameras ----------
@@ -99,6 +99,7 @@
     if (e.button === 2 || e.button === 1) { lookId = e.pointerId; look.lx = x; look.ly = y; return; } // right or middle drag looks around
     if (ptrs.size === 2) { S.pull = null; spotId = null; lookId = null; const [a, b] = [...ptrs.values()]; two = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; return; }
     if (Math.hypot(x - look.x, y - look.y) < look.r + 8) { lookId = e.pointerId; look.lx = x; look.ly = y; return; }
+    if (S.mode === "fly" && S.msg && S.o && !S.sp.ok(S.o.result)) { next(); return; } // tap to skip a miss
     if (S.mode === "result" || S.mode === "replay") return; // buttons below do the rest
     if (S.mode !== "ready") return;
     if (Math.hypot(x - pad.x, y - pad.y) < pad.r + 10) { spotId = e.pointerId; setSpot(x, y); return; }
@@ -168,7 +169,7 @@
   let cheat = store.get("cheat", false);
   function cheatLook() { $("cheat").setAttribute("aria-pressed", cheat); $("cheat").textContent = cheat ? "Path cheat: on" : "Path cheat: off"; $("cheattag").hidden = !cheat; }
   $("cheat").onclick = () => { cheat = !cheat; store.set("cheat", cheat); SND.play("click"); cheatLook(); }; cheatLook();
-  function dot3(p, r, fill, a) { const q = W.project(p); if (!q) return; const g = W.V.ctx, s = Math.max(2.5, q.k * r); g.globalAlpha = a; g.fillStyle = "#000"; g.beginPath(); g.arc(q.x, q.y, s + 2, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.y, s, 0, 7); g.fill(); g.globalAlpha = 1; }
+  function dot3(p, r, fill, a) { const q = W.project(p); if (!q) return; const g = W.V.ctx, s = Math.max(2.5, q.k * r); g.globalAlpha = a; g.fillStyle = art === "realm" ? "rgba(20,16,40,0.3)" : "#000"; g.beginPath(); g.arc(q.x, q.y, s + 2, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.y, s, 0, 7); g.fill(); g.globalAlpha = 1; }
   function arc(o, col) {
     // the first few meters of the real flight, so curl and height show from any camera
     const lim = S.sp.id === "fg" ? 5 : Math.min(6.5, S.L.dist * 0.32), pts = o.pts, keep = [];
@@ -178,34 +179,39 @@
   }
   function path(o) {
     // the cheat: the ball's whole path, wall, keeper and posts included. Gold means it goes in.
-    const g = W.V.ctx, n = Math.min(o.pts.length, Math.round(o.end * 60) + 1), good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
+    let n = Math.min(o.pts.length, Math.round(o.end * 60) + 1); const cut = o.pts.findIndex(p => p[1] >= S.L.dist); if (cut > 0) n = Math.min(n, cut + 1);
+    const g = W.V.ctx, good = S.sp.ok(o.result), col = good ? "#ffc845" : "#fff";
     const stroke = (z0, lw, s, a) => { g.globalAlpha = a; g.strokeStyle = s; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false; for (let i = 0; i < n; i++) { const p = o.pts[i], q = W.project(z0 === null ? p : [p[0], p[1], 0.02]); if (!q) { on = false; continue; } if (on) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); on = true; } } g.stroke(); g.globalAlpha = 1; };
-    stroke(0, 3, "#000", 0.3); stroke(null, 7, "#000", 1); stroke(null, 3.5, col, 1);
-    const w = o.pts[Math.min(n - 1, Math.round(o.when * 60))]; if (w) dot3(w, 0.16, col, 1);
+    const out = art === "realm" ? "rgba(20,16,40,0.4)" : "#000"; stroke(0, 3, out, 0.3); stroke(null, 7, out, 1); stroke(null, 3.5, col, 1);
+    dot3(o.pts[n - 1], 0.16, col, 1);
   }
 
   // ---------- Drawing the controls (screen pixels) ----------
   const H = () => W.V.H;
-  function text(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "800 " + size + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4.5; g.strokeStyle = "#000"; g.strokeText(s, x, y); g.fillStyle = col || "#fff"; g.fillText(s, x, y); }
+  function text(s, x, y, size, col, align) { if (art === "realm") return soft(s, x, y, size, col, align); const g = W.V.ctx; g.font = "800 " + size + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4.5; g.strokeStyle = "#000"; g.strokeText(s, x, y); g.fillStyle = col || "#fff"; g.fillText(s, x, y); }
+  // the realm's text: no outlines, a soft shadow
+  function soft(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "600 " + Math.round(size * 0.92) + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(20,16,40,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 1; g.fillStyle = col === "#ffc845" ? "#FFF1C9" : col || "#fff"; g.fillText(s, x, y); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; }
+  const UI = () => art === "realm" ? { pad: "rgba(250,247,240,0.82)", edge: "rgba(43,37,64,0.28)", lw: 1.5, ink: "#2B2540", dot: "#FF8E78", dotEdge: "rgba(43,37,64,0.5)", out: "rgba(20,16,40,0.35)" } : { pad: "#FAF7F0", edge: "#000", lw: 3, ink: "#1E2328", dot: "#e8402a", dotEdge: "#000", out: "#000" };
   function controls(b) {
+    const ui = UI();
     const g = W.V.ctx, w = W.V.W, h = W.V.H, small = h < 420;
     pad.r = small ? 36 : 48; pad.x = w - pad.r - 16; pad.y = h - pad.r - (small ? 12 : 22); look.r = small ? 26 : 32; look.x = look.r + 16; look.y = h - look.r - (small ? 12 : 22);
     // the look-around pad
-    g.globalAlpha = 0.9; g.fillStyle = "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(look.x, look.y, look.r, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = "#1E2328"; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.save(); g.translate(look.x + Math.cos(a) * look.r * 0.55, look.y + Math.sin(a) * look.r * 0.55); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); }
+    g.globalAlpha = 0.9; g.fillStyle = ui.pad; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(look.x, look.y, look.r, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = ui.ink; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.save(); g.translate(look.x + Math.cos(a) * look.r * 0.55, look.y + Math.sin(a) * look.r * 0.55); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); }
     g.beginPath(); g.arc(look.x, look.y, look.r * 0.2, 0, 7); g.fill();
     if (!small) text("Look", look.x, look.y - look.r - 12, 13);
     if (S.mode === "ready") {
       // the contact pad: where on the ball you strike it
-      g.fillStyle = art === "realm" ? "#FFE7A3" : S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = art === "realm" ? "rgba(255,231,163,0.9)" : S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
-      g.fillStyle = "#e8402a"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = ui.dot; g.strokeStyle = ui.dotEdge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
       text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
     }
     if (S.pull) {
       const q = S.pull, v = read(q), col = v.over ? "#ff5a45" : v.p >= 0.98 ? "#ffc845" : "#fff";
       g.strokeStyle = "#fff"; for (const [raw, lw, a] of [[1, 3, 0.8], [0.35, 1.5, 0.4], [0.7, 1.5, 0.4]]) { g.globalAlpha = a; g.lineWidth = lw; g.beginPath(); g.arc(q.x0, q.y0, DEAD + raw * (q.full - DEAD), 0, 7); g.stroke(); }
-      g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[9, "#000"], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
+      g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[art === "realm" ? 7 : 9, ui.out], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
       if (v.ok) {
         // the shot is worked out as you aim: dots follow the start of its real flight through the air, with shadows on the grass
         const o = S.sp.simulate(S.L, { p: v.p, over: v.over, angle: v.angle, sx: S.spot.x, sy: S.spot.y, wild: 0 }, S.T);
@@ -219,7 +225,7 @@
       const big = S.sp.ok(S.o.result), my = small ? h * 0.3 : w < 560 ? top + 14 : Math.max(top + 40, h * 0.2); text(S.msg, w / 2, my, big ? Math.min(small ? 38 : 60, w / (S.msg.length * 0.62)) : Math.min(small ? 18 : 26, (w - 24) / (S.msg.length * 0.55)), big ? "#ffc845" : "#fff");
       if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46), small ? 14 : 18);
     }
-    if (S.mode === "replay") text(S.paused ? "Replay paused. Drag the bar, or the Look pad to move around." : S.rate < 1 ? "Slow motion" : "Replay", w / 2, small ? 22 : top - 10, small ? 13 : 16);
+    if (S.mode === "replay") text(S.paused ? "Paused" : S.rate < 1 ? "Slow motion" : "Replay", w / 2, small ? 22 : top - 10, small ? 13 : 16);
     void b;
   }
 
@@ -230,8 +236,9 @@
       const o = S.o; S.t += dt * (S.mode === "replay" ? S.rate : 1);
       while (S.next < o.ev.length && o.ev[S.next].t <= S.t) { const e = o.ev[S.next++]; SND.play(e.what, e.v); }
       if (S.mode === "fly" && S.t >= o.when && !S.msg) { S.msg = " "; finish(); S.mode = "fly"; $("after").hidden = true; }
+      if (S.mode === "fly" && S.msg && !S.sp.ok(o.result) && S.t >= Math.max(o.when + 1.2, Math.min(o.when + 1.5, o.end + 0.4))) { next(); return; }
       if (S.mode === "replay" && S.t >= o.end) { S.t = o.end; S.paused = true; scrubLook(); }
-      else if (S.mode === "fly" && S.t >= o.end + 0.4) { S.mode = "result"; S.t = o.end; $("after").hidden = false; scrubLook(); }
+      else if (S.mode === "fly" && S.sp.ok(o.result) && S.t >= o.end + 0.4) { S.mode = "result"; S.t = o.end; $("after").hidden = false; scrubLook(); }
     }
     if (S.o && (S.mode === "result" || S.mode === "replay") && document.activeElement !== $("time")) $("time").value = Math.round(1000 * S.t / S.o.end);
   }
@@ -250,7 +257,7 @@
   // Behind the menu: a slow drone shot of an empty free kick
   function idle(dt) {
     S.T += dt; if (!S.demo) { S.demo = SP.soccer.layout(4, () => 0.6); }
-    S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = 0.3; W.cam.d = 22; W.eye();
+    S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = art === "realm" ? 0.3 : 0.3; W.cam.d = art === "realm" ? 85 : 22; W.eye();
     W.V.ctx.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0); ART().soccer({ L: S.L, o: null, t: 0, T: S.T, sp: S.sp }); S.L = null;
   }
   function size() { W.resize(cv); }
