@@ -1,0 +1,61 @@
+# Endless Overtime (working title): where it stands (9 Dec 2026)
+
+A story-free arcade suite on Dad Sports' physics: floating ball, invisible player, pull back and let go.
+Levels never end and each one turns one dial a notch. Folder `sports-suite/` until the name is settled
+(rename the folder, `manifest.webmanifest`, the `<title>` and the `endless-overtime-*` save keys together).
+No GitHub repo yet. Ask the owner before creating one and before every push.
+
+## What the owner decided
+- 9 Dec 2026: look A (pictogram poster) is closest, but the first figures' round stick ends looked odd.
+- 9 Dec 2026: figure style **F** (one solid ink body, tapered limbs, wedge feet, a thin gap of field color
+  where a limb crosses the body). Review page: https://claude.ai/artifact/XK4N3XDhF3CpxJqsW9CypM
+- 9 Dec 2026: a real 3D space. The player can shoot with the camera anywhere (Manual), or pick a preset
+  (Standard, Follow the ball, Broadcast, Behind the target, Drone).
+- Plan page (name, sports, rotation, difficulty, scoring): https://claude.ai/artifact/CACNzQH5ywN4T1mXSAhU5E
+  The name and plan are not formally approved yet: the owner went straight to iterating on the look.
+
+## How it plays
+- Main event rotates free kick, field goal, free kick... Warm-ups run one sport. Each has its own best.
+- Three mulligans per run; the third miss ends it. A miss blames the situation, never the player.
+- Score: 1 per level, +1 for a top-corner goal or a field goal down the middle.
+- Difficulty per sport (k = how many times you've seen that sport), in `layout()` in `js/sports.js`:
+  - Free kick: farther (17 to 30 m), off to the side, smaller goal (to 42%), 3 to 6 in the wall, the wall jumps
+    (k 3+), keeper faster and longer, wind (k 6+), the goal slides on wheels (k 8+).
+  - Field goal: 20 to 62 yards, off the hash, narrower uprights (to 50%), wind up to 30 mph, 1 to 5 rushers
+    jumping higher (k 2+), the posts slide on a trailer (k 9+).
+  - The banner line for each level comes from `news()`: it names the one thing that changed.
+- `node test/sweep.js` (random shots) and `node test/window.js` (how big the window of good shots is; slow)
+  check every level stays possible. Free kick window: 14% at k 0, 6% at k 7.
+
+## Shooting from any camera
+`EO.W.aimFrom` finds the ground direction whose on-screen direction matches the opposite of your pull, so you
+pull away from where you want it to go, as you see it. Aim dots are drawn on the grass so they read from any
+angle. From a side camera a small change on screen is a big change on the field: that's honest, but it's the
+first thing to watch in the owner's playtest. Power, the contact pad (curl and height) and "Too much" are
+Dad Sports' (`power()`, `read()`, `setSpot()` in `js/game.js`).
+
+Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,
+arrow keys and +/-. Touching any of them switches to Manual, which is remembered relative to the target line.
+`C` cycles cameras; after a shot `R` replays it and Enter goes on.
+
+## Code
+Plain classic scripts, one namespace `EO`. No build step.
+- `js/world.js`: vectors, the orbit camera, projection with near-plane clipping, ground, chalk, shadows, `aimFrom`.
+- `js/figures.js`: style F poses (wall, keep, run, jump, set, hips) and billboard drawing.
+- `js/sports.js`: layouts, physics (copied from Dad Sports' `kevin.js` and `marcus.js`, in meters, players as
+  capsules instead of painted pixel masks), news lines, miss lines. No DOM, so Node can run it.
+- `js/draw.js`: each sport's field, goal or posts, players and ball, sorted far to near.
+- `js/game.js`: the run, cameras, input, screens. `EO.GAME` is exposed for console testing.
+- `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Mute saved as `endless-overtime-mute`.
+- Taps reach links: only touches on the canvas are prevented (the Dad Sports home-link bug can't happen).
+- `tools/make_icons.py` draws the icons. `mockups/` holds the look and figure review pages.
+
+## Tested (9 Dec 2026, built-in browser)
+Desktop 1280x800, phone portrait 375x812, phone landscape 812x375, and the menu at 700x260 (Play visible).
+Free kick and field goal both play through: goal, wall, keeper, wide, over, doink, run over, best saved.
+Not yet: a real phone (touch pull and two-finger look, iPhone audio), the owner's playtest of difficulty.
+
+## Next
+1. Owner playtest; settle the name.
+2. The pass (Tony's receiver) and softball batting (Ron's), if both play well.
+3. Social card, home card, sitemap, then the repo (ask first).

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Endless Overtime</title>
+<meta name="description" content="Free kicks and field goals that never end. Every level gets a little harder: smaller goals, more wind, taller walls. Watch from any camera. Free in your browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4C5966">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="c" aria-label="The field. Pull back anywhere and let go to shoot. The ball pad at the bottom right sets curl and height. The Look pad at the bottom left moves the camera."></canvas>
+
+<div id="hud" hidden>
+  <div id="lvl">Level 1</div>
+  <div id="what"></div>
+  <div class="row"><span id="tries" role="img"></span><span class="sc">Score <b id="score">0</b></span></div>
+</div>
+<div id="tools" hidden>
+  <button id="camb" type="button">Camera</button>
+  <button id="mute" type="button" aria-pressed="false">Sound on</button>
+  <button id="pauseb" type="button">Pause</button>
+  <div id="cams" hidden></div>
+</div>
+<div id="after" hidden><button id="watch" type="button">Watch again</button><button id="next" type="button" class="go">Next level</button></div>
+
+<section id="menu" class="screen">
+  <div class="card">
+    <div class="head">
+      <h1>Endless Overtime</h1>
+      <p class="lede">Free kicks and field goals that never end. Each level gets a little harder. Nobody goes home until you miss three times.</p>
+    </div>
+    <div class="acts">
+      <button id="play" type="button" class="go big">Play <span id="best-mix" class="best"></span></button>
+      <div class="warm"><button id="w-soccer" type="button">Free kick warm-up <span id="best-soccer" class="best"></span></button><button id="w-fg" type="button">Field goal warm-up <span id="best-fg" class="best"></span></button></div>
+      <p class="how">Pull back from anywhere and let go. The ball pad adds curl and height. Shoot from any camera, or drag the Look pad to move it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <div class="card small"><h2>Paused</h2><p class="lede">Halftime oranges are on the table.</p><div class="acts row2"><button id="resume" type="button" class="go">Keep playing</button><button id="quit" type="button">Quit to menu</button></div></div>
+</section>
+
+<section id="over" class="screen" hidden>
+  <div class="card small">
+    <h2>Final score <b id="oscore">0</b></h2>
+    <p id="olevel" class="lede"></p><p id="obest"></p><p id="oline" class="dry"></p>
+    <div class="acts row2"><button id="again" type="button" class="go">Play again</button><button id="tomenu" type="button">Menu</button></div>
+  </div>
+</section>
+
+<script src="js/world.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/sports.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+<script src="https://memoryleakgames.com/brand/arcade-bar.js" data-mode="corner" data-corner="top-right" defer></script>
+<script src="https://memoryleakgames.com/brand/home-screen-tip.js" defer></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "4a791e67596e4e0abd8a92e2fd5c1e85"}'></script>
+</body>
+</html>

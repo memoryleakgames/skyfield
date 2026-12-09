@@ -1,0 +1,219 @@
+// Endless Overtime (working title): the run, levels, input, cameras and the screens around them.
+// Input is Dad Sports' pull-back shot and contact-spot pad. New: you can shoot from any camera angle.
+(function () {
+  "use strict";
+  const W = EO.W, SP = EO.SPORTS, SND = EO.SND, $ = id => document.getElementById(id), clamp = W.clamp;
+  const cv = $("c"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const store = { get(k, d) { try { const v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("endless-overtime-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+
+  // ---------- The run ----------
+  const MODES = { mix: { name: "Main event", sports: ["soccer", "fg"] }, soccer: { name: "Free kick warm-up", sports: ["soccer"] }, fg: { name: "Field goal warm-up", sports: ["fg"] } };
+  const S = { mode: "menu", run: null, L: null, sp: null, o: null, t: 0, T: 0, T0: 0, spot: { x: 0, y: 0.1 }, pull: null, msg: "", sub: "", tip: "", news: "", newsT: 0, best: store.get("best", {}) };
+  function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; startLevel(); show(null); }
+  function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
+  function rnd() { return Math.random(); }
+  function startLevel() {
+    const r = S.run, { id, k } = levelOf(r, r.level), sp = SP[id], prev = r.made[id];
+    S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : 0.1 };
+    S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back from anywhere, then let go" : "";
+    $("after").hidden = true; hud(); SND.setWind(S.L.wind); placeManual();
+  }
+  function retry() { S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; $("after").hidden = true; }
+  function finish() {
+    const o = S.o, r = S.run, ok = S.sp.ok(o.result); S.mode = "result";
+    if (ok) { r.score += 1 + (o.bonus ? 1 : 0); S.msg = S.sp.hit; S.sub = o.bonus ? o.bonus + ": +1" : ""; SND.play("cheer"); }
+    else { r.left--; S.msg = EO.missLine(o); S.sub = r.left ? r.left === 1 ? "Last mulligan coming up" : r.left + " mulligans left" : ""; SND.play("aww"); }
+    hud(); const b = $("next"); b.textContent = ok ? "Next level" : r.left ? "Try again" : "See the score"; $("after").hidden = false;
+    store.set("shot", 1);
+  }
+  function next() {
+    SND.play("click"); const r = S.run, ok = S.sp.ok(S.o.result);
+    if (ok) { r.level++; startLevel(); } else if (r.left > 0) retry(); else over();
+  }
+  function over() {
+    const r = S.run, was = S.best[r.kind] || 0, nb = r.score > was; if (nb) { S.best[r.kind] = r.score; store.set("best", S.best); }
+    S.mode = "over"; $("after").hidden = true; SND.play("over"); $("oscore").textContent = r.score; $("olevel").textContent = "You reached level " + r.level + " of " + MODES[r.kind].name.toLowerCase() + ".";
+    $("obest").textContent = nb ? (was ? "New best. The old one was " + was + "." : "That's your first best. It's on the fridge.") : was ? "Your best is " + was + "." : "No best yet. There's always more overtime.";
+    $("oline").textContent = ["Overtime is over. The field needs mowing anyway.", "Three mulligans, all used responsibly.", "The janitor would like to lock up now."][Math.floor(Math.random() * 3)];
+    show("over");
+  }
+  function hud() {
+    const r = S.run; if (!r) return; const L = S.L;
+    $("lvl").textContent = "Level " + r.level; $("score").textContent = r.score;
+    let what = S.sp.name; if (S.sp.id === "fg") what += " · " + L.yards + " yards"; what += L.wind ? " · Wind " + Math.abs(L.wind) + " mph " + (L.wind < 0 ? "←" : "→") : " · No wind"; $("what").textContent = what;
+    $("tries").textContent = ""; for (let i = 0; i < 3; i++) { const s = document.createElement("i"); if (i >= r.left) s.className = "used"; $("tries").append(s); } $("tries").setAttribute("aria-label", r.left + " mulligans left");
+  }
+
+  // ---------- Cameras ----------
+  const CAMS = [["standard", "Standard"], ["follow", "Follow the ball"], ["broadcast", "Broadcast"], ["target", "Behind the target"], ["drone", "Drone"], ["manual", "Manual"]];
+  let camMode = store.get("cam", "standard"); if (!CAMS.some(c => c[0] === camMode)) camMode = "standard";
+  const MAN = store.get("man", { dy: 0.5, pitch: 0.35, d: 16 }); // manual camera, relative to the line to the target
+  function line() { const G = S.sp.target(S.L, S.mode === "ready" ? S.T : S.T0 + S.t), d = Math.hypot(G[0], G[1]); return { G, d, yaw: Math.atan2(G[0], G[1]), dir: [G[0] / d, G[1] / d] }; }
+  function want(b) {
+    const { G, d, yaw, dir } = line(), fly = S.o && S.mode !== "ready", at = (u, z) => [dir[0] * u, dir[1] * u, z], mid = W.lerp([0, 0, 0], [G[0], G[1], 0], 0.5);
+    const fg = S.sp.id === "fg";
+    const fit = span => span * W.lens() / Math.max(200, W.V.W) * 1.1; // how far back to sit so a span of meters fits across the screen
+    switch (camMode) {
+      case "follow": return fly ? { t: [clamp(b[0], G[0] - 10, G[0] + 10) + dir[0] * 2.5, Math.min(b[1], G[1] + 2) + dir[1] * 2.5, Math.min(b[2], 6) * 0.7 + 0.4], yaw, pitch: 0.12, d: 5.5, rate: 7 } : { t: at(2.5, 0.5), yaw, pitch: 0.1, d: 5.2 };
+      case "broadcast": { const c = fly ? W.lerp(mid, [clamp(b[0], -6 + Math.min(0, G[0]), 6 + Math.max(0, G[0])), clamp(b[1], 0, G[1] + 3), 0], 0.5) : mid; return { t: [c[0], c[1], 1], yaw: yaw - 1.4, pitch: 0.34, d: Math.max(14, fit(d + 6)), rate: 3 }; }
+      case "target": return { t: [G[0] * 0.4, G[1] * 0.4, 1.2], yaw: yaw + Math.PI - 0.3, pitch: 0.16, d: d * 0.6 + Math.max(8, fit(12)) };
+      case "drone": return fly ? { t: [clamp(b[0], G[0] - 12, G[0] + 12), clamp(b[1], 0, G[1] + 4), Math.min(b[2] * 0.5, 4)], yaw, pitch: fg ? 0.4 : 0.55, d: fg ? 20 : 15, rate: 3 } : { t: [G[0] * 0.5, G[1] * 0.5, fg ? 3 : 0], yaw, pitch: fg ? 0.42 : 0.62, d: Math.max(d * 0.75 + 12, fit(d * 0.5 + 10)) };
+      case "manual": return null;
+      default: return S.sp.id === "fg" ? { t: at(8, 1.8 + (fly ? Math.max(0, Math.min(b[2], 16) - 3) * 0.55 : 0)), yaw, pitch: 0.06, d: 16 } : { t: at(Math.min(6.5, d * 0.35), 0.6), yaw, pitch: 0.13, d: 10.5 };
+    }
+  }
+  function placeManual() { if (camMode !== "manual" || !S.L) return; const { G, yaw } = line(); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.8]; W.cam.yaw = yaw + MAN.dy; W.cam.pitch = MAN.pitch; W.cam.d = MAN.d; }
+  function toManual() { if (camMode === "manual") return; camMode = "manual"; store.set("cam", camMode); camLabel(); }
+  function saveManual() { if (!S.L) return; const { yaw } = line(); MAN.dy = W.wrap(W.cam.yaw - yaw); MAN.pitch = W.cam.pitch; MAN.d = W.cam.d; store.set("man", MAN); }
+  function orbit(dx, dy) { toManual(); W.cam.yaw -= dx * 0.008; W.cam.pitch = clamp(W.cam.pitch + dy * 0.006, 0.02, 1.45); saveManual(); }
+  function zoom(f) { toManual(); W.cam.d = clamp(W.cam.d * f, 3, 70); saveManual(); }
+  function steer(dt, b) {
+    const g = want(b); if (!g) return; const e = calm.matches ? 1 : Math.min(1, dt * (g.rate && S.mode !== "ready" ? g.rate : 3)), c = W.cam;
+    c.yaw += W.wrap(g.yaw - c.yaw) * e; c.pitch += (g.pitch - c.pitch) * e; c.d += (g.d - c.d) * e; for (let j = 0; j < 3; j++) c.t[j] += (g.t[j] - c.t[j]) * e;
+  }
+  function camLabel() { $("camb").textContent = "Camera: " + CAMS.find(c => c[0] === camMode)[1]; for (const b of $("cams").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.cam === camMode); }
+  for (const [id, name] of CAMS) { const b = document.createElement("button"); b.dataset.cam = id; b.textContent = name; b.onclick = () => { camMode = id; store.set("cam", id); camLabel(); placeManual(); $("cams").hidden = true; SND.play("click"); }; $("cams").append(b); }
+  $("camb").onclick = e => { e.stopPropagation(); $("cams").hidden = !$("cams").hidden; SND.unlock(); };
+  camLabel();
+
+  // ---------- Input: pull back and let go, from any camera ----------
+  const pad = { x: 0, y: 0, r: 50 }, look = { x: 0, y: 0, r: 40 }, DEAD = 12, ptrs = new Map(); let spotId = null, lookId = null, two = null;
+  const power = r => { r = Math.max(0, r); return r < 0.7 ? r / 0.7 * 0.9 : Math.min(1, 0.9 + (r - 0.7) / 3); };
+  function startPos() { return S.sp.id === "fg" ? [0, 0, S.sp.FG.start] : [0, 0, S.sp.R]; }
+  function read(q) { const dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy), raw = (d - DEAD) / (q.full - DEAD), ok = d > DEAD; const angle = ok ? W.aimFrom(startPos(), -dx, -dy) : null; return { ok: ok && angle !== null, raw, over: raw > 1.05, p: power(raw), angle }; }
+  function setSpot(x, y) { let sx = (x - pad.x) / (pad.r * 0.86), sy = (y - pad.y) / (pad.r * 0.86); const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } if (Math.abs(sx) < 0.07) sx = 0; S.spot = { x: sx, y: sy }; }
+  function spotText(s) { const a = s.x < -0.15 ? "curls right" : s.x > 0.15 ? "curls left" : "", b = s.y > 0.35 ? "high" : s.y < -0.3 ? "low" : ""; return !a && !b ? "Straight" : (b ? b[0].toUpperCase() + b.slice(1) + (a ? ", " + a : "") : a[0].toUpperCase() + a.slice(1)); }
+  function shoot(r) {
+    S.T0 = S.T; S.o = S.sp.simulate(S.L, { p: r.p, over: r.over, angle: r.angle, sx: S.spot.x, sy: S.spot.y, wild: (Math.random() - 0.5) * 2 }, S.T0); S.t = 0; S.next = 0; S.mode = "fly"; S.tip = ""; S.newsT = 99;
+  }
+  cv.addEventListener("pointerdown", e => {
+    SND.unlock(); $("cams").hidden = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); const x = e.clientX, y = e.clientY;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* fine without */ }
+    if (e.button === 2 || e.button === 1) { lookId = e.pointerId; look.lx = x; look.ly = y; return; } // right or middle drag looks around
+    if (ptrs.size === 2) { S.pull = null; spotId = null; lookId = null; const [a, b] = [...ptrs.values()]; two = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; return; }
+    if (Math.hypot(x - look.x, y - look.y) < look.r + 8) { lookId = e.pointerId; look.lx = x; look.ly = y; return; }
+    if (S.mode === "result") { if (y < H() - 90) next(); return; }
+    if (S.mode !== "ready") return;
+    if (Math.hypot(x - pad.x, y - pad.y) < pad.r + 10) { spotId = e.pointerId; setSpot(x, y); return; }
+    S.pull = { id: e.pointerId, x0: x, y0: y, x, y, full: clamp(Math.min(W.V.W, W.V.H) * 0.4, 100, 160) }; S.newsT = Math.max(S.newsT, 3);
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (two && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; orbit(m.x - two.x, m.y - two.y); if (two.d > 20 && m.d > 20) zoom(two.d / m.d); two = m; return; }
+    if (e.pointerId === lookId) { orbit(e.clientX - look.lx, e.clientY - look.ly); look.lx = e.clientX; look.ly = e.clientY; return; }
+    if (e.pointerId === spotId) { setSpot(e.clientX, e.clientY); return; }
+    if (S.pull && e.pointerId === S.pull.id) { S.pull.x = e.clientX; S.pull.y = e.clientY; }
+  });
+  function up(e) {
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) two = null;
+    if (e.pointerId === lookId) { lookId = null; return; } if (e.pointerId === spotId) { spotId = null; return; }
+    if (!S.pull || e.pointerId !== S.pull.id) return; S.pull.x = e.clientX; S.pull.y = e.clientY; const r = read(S.pull); S.pull = null;
+    if (e.type === "pointerup" && r.ok && r.raw > 0.02) shoot(r);
+  }
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("wheel", e => { e.preventDefault(); zoom(1 + Math.sign(e.deltaY) * 0.08); }, { passive: false });
+  // Only the playing field swallows touches: buttons, links and menus get their taps (the Dad Sports home-link fix)
+  for (const n of ["touchstart", "touchmove"]) document.addEventListener(n, e => { if (e.cancelable && e.target === cv) e.preventDefault(); }, { passive: false });
+  for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+  document.addEventListener("keydown", e => {
+    if (S.mode === "menu" || S.mode === "over" || S.mode === "pause") return; const k = e.key;
+    if (k === "ArrowLeft") orbit(-12, 0); else if (k === "ArrowRight") orbit(12, 0); else if (k === "ArrowUp") orbit(0, -10); else if (k === "ArrowDown") orbit(0, 10);
+    else if (k === "+" || k === "=") zoom(0.92); else if (k === "-") zoom(1.08);
+    else if (k === "c" || k === "C") { const i = CAMS.findIndex(c => c[0] === camMode); camMode = CAMS[(i + 1) % CAMS.length][0]; store.set("cam", camMode); camLabel(); placeManual(); }
+    else if ((k === "Enter" || k === " ") && S.mode === "result") { e.preventDefault(); next(); }
+    else if ((k === "r" || k === "R") && S.mode === "result") replay();
+    else if (k === "Escape") pause();
+  });
+
+  // ---------- Screens ----------
+  function show(id) { for (const s of ["menu", "over", "pause"]) $(s).hidden = s !== id; $("hud").hidden = $("tools").hidden = !!id && id !== "pause"; if (id) { const b = $(id).querySelector("button"); if (b) b.focus({ preventScroll: true }); } }
+  function pause() { if (!S.run || S.mode === "menu" || S.mode === "over") return; S.was = S.mode; S.mode = "pause"; S.pull = null; show("pause"); }
+  function menu() { S.mode = "menu"; S.run = null; SND.setWind(0); bests(); show("menu"); }
+  function bests() { for (const k of Object.keys(MODES)) { const e = $("best-" + k); if (e) e.textContent = S.best[k] ? "Best " + S.best[k] : ""; } }
+  function replay() { if (S.mode !== "result") return; SND.play("click"); S.mode = "replay"; S.t = 0; S.next = 0; $("after").hidden = true; }
+  $("play").onclick = () => { SND.unlock(); SND.play("click"); newRun("mix"); };
+  $("w-soccer").onclick = () => { SND.unlock(); SND.play("click"); newRun("soccer"); };
+  $("w-fg").onclick = () => { SND.unlock(); SND.play("click"); newRun("fg"); };
+  $("again").onclick = () => { SND.play("click"); newRun(S.run.kind); };
+  $("tomenu").onclick = menu; $("quit").onclick = menu;
+  $("resume").onclick = () => { S.mode = S.was || "ready"; show(null); };
+  $("pauseb").onclick = e => { e.stopPropagation(); pause(); };
+  $("next").onclick = next; $("watch").onclick = replay;
+  function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
+  $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
+
+  // ---------- Drawing the controls (screen pixels) ----------
+  const H = () => W.V.H;
+  function text(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "800 " + size + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4.5; g.strokeStyle = "#000"; g.strokeText(s, x, y); g.fillStyle = col || "#fff"; g.fillText(s, x, y); }
+  function controls(b) {
+    const g = W.V.ctx, w = W.V.W, h = W.V.H, small = h < 420;
+    pad.r = small ? 36 : 48; pad.x = w - pad.r - 16; pad.y = h - pad.r - (small ? 12 : 22); look.r = small ? 26 : 32; look.x = look.r + 16; look.y = h - look.r - (small ? 12 : 22);
+    // the look-around pad
+    g.globalAlpha = 0.9; g.fillStyle = "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(look.x, look.y, look.r, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = "#1E2328"; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.save(); g.translate(look.x + Math.cos(a) * look.r * 0.55, look.y + Math.sin(a) * look.r * 0.55); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); }
+    g.beginPath(); g.arc(look.x, look.y, look.r * 0.2, 0, 7); g.fill();
+    if (!small) text("Look", look.x, look.y - look.r - 12, 13);
+    if (S.mode === "ready") {
+      // the contact pad: where on the ball you strike it
+      g.fillStyle = S.sp.id === "fg" ? "#8A4B2A" : "#FAF7F0"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
+      g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
+      g.fillStyle = "#e8402a"; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
+      text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
+    }
+    if (S.pull) {
+      const q = S.pull, v = read(q), col = v.over ? "#ff5a45" : v.p >= 0.98 ? "#ffc845" : "#fff";
+      g.strokeStyle = "#fff"; for (const [raw, lw, a] of [[1, 3, 0.8], [0.35, 1.5, 0.4], [0.7, 1.5, 0.4]]) { g.globalAlpha = a; g.lineWidth = lw; g.beginPath(); g.arc(q.x0, q.y0, DEAD + raw * (q.full - DEAD), 0, 7); g.stroke(); }
+      g.globalAlpha = 1; g.lineCap = "round"; for (const [lw, s] of [[9, "#000"], [4, col]]) { g.strokeStyle = s; g.lineWidth = lw; g.beginPath(); g.moveTo(q.x0, q.y0); g.lineTo(q.x, q.y); g.stroke(); }
+      if (v.ok) {
+        // aim dots on the ground, so they read from any camera
+        const st = startPos(), far = S.sp.id === "fg" ? 2.2 : 1.2;
+        for (let i = 1; i <= 6; i++) { const d = 0.8 + i * far * (0.4 + v.p * 0.6), p = W.project([Math.sin(v.angle) * d, Math.cos(v.angle) * d, 0.03]); if (!p) continue; const r = Math.max(3, p.k * 0.1); g.fillStyle = "#000"; g.beginPath(); g.ellipse(p.x, p.y, r + 2, (r + 2) * 0.6, 0, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.ellipse(p.x, p.y, r, r * 0.6, 0, 0, 7); g.fill(); }
+        const word = v.over ? "Too much" : Math.round(v.p * 100) + "%"; text(word, clamp(q.x0, 60, w - 60), clamp(q.y0 - q.full - 22, 24, h - 24), small ? 20 : 26, col);
+        void st;
+      }
+    }
+    const top = small ? 70 : w < 560 ? 150 : 104;
+    if (S.mode === "ready" && (S.tip || S.newsT < 6) && !S.pull) { const s = S.tip || S.news; if (s) text(s, w / 2, small ? h * 0.34 : top + 10, Math.min(small ? 15 : 19, (w - 24) / (s.length * 0.56))); }
+    if ((S.mode === "result" || (S.mode === "fly" && S.t > S.o.when)) && S.msg) {
+      const big = S.sp.ok(S.o.result), my = small ? h * 0.3 : w < 560 ? top + 14 : Math.max(top + 40, h * 0.2); text(S.msg, w / 2, my, big ? Math.min(small ? 38 : 60, w / (S.msg.length * 0.62)) : Math.min(small ? 18 : 26, (w - 24) / (S.msg.length * 0.55)), big ? "#ffc845" : "#fff");
+      if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46), small ? 14 : 18);
+    }
+    if (S.mode === "replay") text("Replay. Drag the Look pad to move around.", w / 2, small ? 22 : top - 10, small ? 13 : 16);
+    void b;
+  }
+
+  // ---------- The loop ----------
+  function step(dt) {
+    S.T += dt; S.newsT += dt;
+    if (S.mode === "fly" || S.mode === "replay") {
+      const o = S.o; S.t += dt;
+      while (S.next < o.ev.length && o.ev[S.next].t <= S.t) { const e = o.ev[S.next++]; SND.play(e.what, e.v); }
+      if (S.mode === "fly" && S.t >= o.when && !S.msg) { S.msg = " "; finish(); S.mode = "fly"; $("after").hidden = true; }
+      if (S.t >= o.end + 0.4) { if (S.mode === "replay") { S.t = o.end; } S.mode = "result"; $("after").hidden = false; }
+    }
+    if (S.mode === "result" && S.o) S.t = Math.min(S.t + dt, S.o.end);
+  }
+  let then = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - then) / 1000 || 0); then = now;
+    if (S.L && S.mode !== "menu") {
+      if (S.mode !== "pause" && S.mode !== "over") step(dt);
+      const b = EO.DRAW.ballAt(S.o, S.t, startPos()); steer(dt, b); W.eye();
+      const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
+      EO.DRAW[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" ? S.T : S.T0 + S.t, sp: S.sp });
+      controls(b);
+    } else idle(dt);
+    requestAnimationFrame(frame);
+  }
+  // Behind the menu: a slow drone shot of an empty free kick
+  function idle(dt) {
+    S.T += dt; if (!S.demo) { S.demo = SP.soccer.layout(4, () => 0.6); }
+    S.sp = SP.soccer; S.L = S.demo; const G = S.sp.target(S.L, S.T); W.cam.t = [G[0] * 0.45, G[1] * 0.45, 0.6]; W.cam.yaw = Math.atan2(G[0], G[1]) + Math.sin(S.T * 0.08) * 1.1 + 0.4; W.cam.pitch = 0.3; W.cam.d = 22; W.eye();
+    W.V.ctx.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0); EO.DRAW.soccer({ L: S.L, o: null, t: 0, T: S.T, sp: S.sp }); S.L = null;
+  }
+  function size() { W.resize(cv); }
+  addEventListener("resize", size); size();
+  bests(); show("menu"); requestAnimationFrame(frame);
+  EO.GAME = { S, newRun, next, shoot: r => shoot(r), want, get cam() { return camMode; } }; // for testing in the console
+})();

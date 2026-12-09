@@ -1,0 +1,57 @@
+/* Studio frame around a full-screen pictogram world. Square corners, 3px black outlines, hard shadows. */
+:root { --paper: #FAF7F0; --beige: #EFE7D3; --ink: #1E2328; --slate: #4C5966; --slime: #22AA3A; --sun: #FFC845; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #22AA3A; }
+body { position: fixed; inset: 0; font: 500 15px/1.4 Rubik, system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { min-height: 44px; padding: 0 14px; border: 3px solid #000; border-radius: 0; background: var(--paper); color: #000; font: 700 15px Rubik, system-ui, sans-serif; cursor: pointer; box-shadow: 3px 3px 0 #000; touch-action: manipulation; }
+button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+button.go { background: var(--slime); }
+button[aria-pressed=true] { background: var(--sun); }
+button:focus-visible { outline: 3px solid #3DA5F4; outline-offset: 2px; }
+
+#hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); pointer-events: none; color: #000; }
+#lvl { font: 800 28px/1.05 Rubik, system-ui, sans-serif; }
+#what { font-weight: 500; font-size: 14px; margin-top: 2px; }
+#hud .row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+#tries { display: inline-flex; gap: 5px; }
+#tries i { width: 14px; height: 14px; border: 3px solid #000; background: var(--paper); border-radius: 50%; }
+#tries i.used { background: transparent; border-style: dashed; opacity: 0.6; }
+.sc { font-weight: 700; } .sc b { font-weight: 800; }
+#tools { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(10px, env(safe-area-inset-right)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 70vw; }
+#tools button { min-height: 36px; font-size: 13px; padding: 0 10px; }
+#cams { position: absolute; top: 44px; right: 0; display: flex; flex-direction: column; gap: 6px; background: var(--beige); border: 3px solid #000; box-shadow: 5px 5px 0 #000; padding: 8px; z-index: 5; }
+#cams button { min-height: 36px; text-align: left; box-shadow: none; }
+#after { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+#after button { min-width: 130px; }
+
+.screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; background: rgba(30, 35, 40, 0.25); }
+.card { width: min(560px, 100%); background: var(--paper); border: 3px solid #000; box-shadow: 5px 5px 0 #000; padding: 22px 22px 20px; margin: auto; }
+.card.small { width: min(440px, 100%); }
+h1 { font: 800 40px/1.02 Rubik, system-ui, sans-serif; margin: 0 0 8px; }
+h2 { font: 800 28px/1.1 Rubik, system-ui, sans-serif; margin: 0 0 6px; } h2 b { font-weight: 800; color: var(--slime); -webkit-text-stroke: 1px #000; }
+.lede { font-size: 16px; margin: 0 0 12px; } .dry { color: var(--slate); margin: 6px 0 14px; } #obest { font-weight: 700; margin: 0; }
+.acts { display: flex; flex-direction: column; gap: 10px; } .acts.row2 { flex-direction: row; flex-wrap: wrap; }
+.warm { display: flex; gap: 8px; flex-wrap: wrap; } .warm button { flex: 1 1 180px; }
+.big { min-height: 56px; font-size: 20px; }
+.best { font-weight: 500; font-size: 0.8em; margin-left: 6px; }
+.how { font-size: 14px; color: var(--slate); margin: 4px 0 0; }
+
+/* Phones held sideways: as little as 260px tall. Title and buttons side by side, Play always visible. */
+@media (max-height: 440px) {
+  .screen { padding: 8px; }
+  #menu .card { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px; padding: 12px 14px; align-items: center; }
+  h1 { font-size: 28px; } .lede { font-size: 14px; margin-bottom: 0; } .how { display: none; }
+  .big { min-height: 48px; font-size: 18px; } .acts { gap: 8px; } .warm button { flex-basis: 120px; font-size: 13px; }
+  .card.small { padding: 12px 14px; } h2 { font-size: 22px; } .dry { margin: 2px 0 8px; }
+  #lvl { font-size: 20px; } #what { font-size: 12px; } #hud .row { margin-top: 3px; }
+  #tools { top: max(8px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 150px); }
+  #after button { min-height: 38px; min-width: 110px; }
+}
+@media (max-width: 520px) and (min-height: 441px) {
+  h1 { font-size: 34px; }
+  #tools { max-width: 60vw; }
+  #what { max-width: 52vw; }
+  #after { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 96px); }
+}

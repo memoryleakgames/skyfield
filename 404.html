@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · MemoryLeak Games</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#4C5966">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 64x64">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--ml-slate-dark); }
+    .lost { max-width: 520px; padding: clamp(18px, 5vw, 36px); background: var(--ml-paper); }
+    .lost img { width: 64px; height: 64px; margin-bottom: 14px; }
+    .lost h1 { font-size: clamp(28px, 6vw, 40px); font-weight: 800; }
+    .lost p { margin: 12px 0 20px; }
+    @media (max-height: 400px) { .lost { padding: 14px 20px; } .lost img { display: none; } .lost p { margin: 8px 0 14px; } }
+  </style>
+</head>
+<body>
+  <main class="ml-card lost">
+    <img class="ml-pixel" src="/brand/icons/icon-64.png" width="64" height="64" alt="">
+    <h1>This page leaked out</h1>
+    <p>We had it a minute ago. The address may have a typo, or someone picked up the phone while it was loading.</p>
+    <a class="ml-btn" href="/#games">See the games &#9654;</a>
+  </main>
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "4a791e67596e4e0abd8a92e2fd5c1e85"}'></script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sports suite looks</title>
+<meta name="claude:search" content="Three visual style options for a browser sports mini-game suite, each showing a soccer free kick and a football field goal from behind the ball. A flat pictogram poster, a coach's whiteboard with X's and O's, and a two-ink risograph print. A design comparison page.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root { --paper:#FAF7F0; --ink:#1E2328; --beige:#EFE7D3; --slime-dark:#1D6831; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper:#2C343D; --ink:#FAF7F0; --beige:#4C5966; --slime-dark:#80FF84; } }
+:root[data-theme="dark"] { --paper:#2C343D; --ink:#FAF7F0; --beige:#4C5966; --slime-dark:#80FF84; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 Rubik, system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-weight: 800; font-size: 30px; margin: 0 0 6px; } h2 { font-weight: 800; font-size: 22px; margin: 36px 0 4px; }
+p { margin: 6px 0; max-width: 70ch; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+@media (max-width: 720px) { .pair { grid-template-columns: 1fr; } }
+canvas { width: 100%; aspect-ratio: 16/9; display: block; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+.plan { padding-left: 20px; max-width: 75ch; } .plan li { margin: 6px 0; } code { font-size: 14px; }
+.tag { display: inline-block; border: 3px solid #000; background: #FFC845; color: #000; font-weight: 700; padding: 0 8px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Sports suite: plan and three looks</h1>
+<p>A story-free arcade suite on Dad Sports' physics: the floating ball, the invisible player, pull back and let go. Levels never end and keep getting harder.</p>
+
+<h2>The plan</h2>
+<ul class="plan">
+<li><b>Name.</b> Endless Overtime (recommended): <code>endless-overtime/</code>, memoryleakgames.com/endless-overtime/. Others: Rec League Forever, Pickup Game, Weekend Warrior.</li>
+<li><b>Sports at launch.</b> Free kick (soccer) and field goal (football) first, since that's the minimum. Then the pass to a running receiver and softball batting, if both play well before launch. All four already work in Dad Sports.</li>
+<li><b>Moving between sports.</b> The main run rotates: kick, field goal, pass, bat, repeat. Each sport also has its own warm-up run from a picker, with its own best.</li>
+<li><b>Difficulty.</b> Every level turns one dial a notch, and the dials rotate: longer distance, smaller target, more wind, more and taller defenders, then moving targets (the goal slides, the receiver runs faster, the pitch moves more). It climbs forever, but slowly. Every so often a level gets a dry name (“The wall is your in-laws”, “The goal is a laundry basket”). It's still the same physics.</li>
+<li><b>Scoring.</b> Score is levels cleared, plus a small bonus for a clean one (top corner, dead center). You get three mulligans per run; the third miss ends it. A miss blames the situation (“The sun was in everyone's eyes”), never you. No timers. The best score for the main run and each warm-up is saved on the device.</li>
+<li><b>Code.</b> Copied, not shared, so live Dad Sports can't break. A new small engine keeps Dad Sports' camera, pull-to-shoot input, contact-spot pad and each sport's tuned physics. Painted-pixel hit tests become simple shapes. Taps reach links on phones (the Dad Sports fix carries over). Sound is synthesized, built on Dad Sports' approved hit sounds.</li>
+<li><b>Frame.</b> Studio brand for menus, buttons and the arcade bar. Works upright and sideways, and every menu is tested at 700x260.</li>
+</ul>
+<p><b>My pick for the look: A</b>. It reads best on a small phone, each sport gets its own color pair so the rotation feels like variety, and nothing on the site looks like it. B is the funniest but busier on a phone. C is the most unusual, but the dots get noisy in motion.</p>
+
+<h2><span class="tag">A</span>Pictogram poster</h2>
+<p>Flat color fields and 1970s-games pictogram people: round head, thick rounded limbs, one ink. Each sport gets its own two-color field; the figures and type never change.</p>
+<div class="pair"><canvas data-look="poster" data-sport="soccer"></canvas><canvas data-look="poster" data-sport="fg"></canvas></div>
+
+<h2><span class="tag">B</span>Coach's whiteboard</h2>
+<p>A dad's playbook come to life. Marker lines on a dry-erase board, defenders are X's that stand up, the keeper is an O. The shot leaves a dashed arrow, like a play drawn after the fact.</p>
+<div class="pair"><canvas data-look="board" data-sport="soccer"></canvas><canvas data-look="board" data-sport="fg"></canvas></div>
+
+<h2><span class="tag">C</span>Two-ink print</h2>
+<p>A risograph sports program: two inks (pink and blue) that overprint to purple, slightly off register, halftone dots for the turf. Figures are simple capsule people.</p>
+<div class="pair"><canvas data-look="riso" data-sport="soccer"></canvas><canvas data-look="riso" data-sport="fg"></canvas></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  const W = 960, H = 540;
+  let cam = { VX: W / 2, VY: 150, FOC: 880, CAM: 3.2, EYE: 1.55 };
+  const proj = (x, y, z) => { const s = cam.FOC / (y + cam.CAM); return { x: cam.VX + x * s, y: cam.VY + (cam.EYE - z) * s, s }; };
+  let rnd = 1; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+
+  // ---------- scene geometry (same for every look) ----------
+  function sceneOf(sport) {
+    cam = sport === "soccer" ? { VX: W / 2, VY: 130, FOC: 800, CAM: 3.2, EYE: 1.55 } : { VX: W / 2, VY: 225, FOC: 700, CAM: 3.2, EYE: 1.55 };
+    if (sport === "soccer") return {
+      lines: [[[-20, 16], [20, 16]], [[-8, 16], [-8, 5]], [[8, 16], [8, 5]], [[-8, 5], [8, 5]], [[-3.5, 16], [-3.5, 13]], [[3.5, 16], [3.5, 13]], [[-3.5, 13], [3.5, 13]]],
+      goal: { y: 16, w: 3.1, h: 2.3 }, people: [[-1.2, 8, "wall"], [-0.4, 8, "wall"], [0.4, 8, "wall"], [1.2, 8, "wall"], [0.9, 16.4, "keep"]],
+      ball: [0, 0, 0.2], path: t => [1.6 * t * t, t * 17, 0.2 + 7.2 * t * (1 - t) + 1.0 * t], label: "Level 12", sub: "Free kick", note: "Goal shrinks 10%"
+    };
+    return {
+      lines: Array.from({ length: 10 }, (_, i) => [[-14, i * 4.6], [14, i * 4.6]]),
+      posts: { y: 26, w: 2.8, bar: 3, top: 8 }, people: [[-1.3, 7, "rush"], [1.6, 8.5, "rush"]],
+      ball: [0, 0, 0.3], path: t => [-2.2 * t + 3.2 * t * t, t * 27, 0.3 + 12 * t * (1 - t) + 4.5 * t], label: "Level 13", sub: "Field goal", note: "Wind 14 mph", wind: -14
+    };
+  }
+
+  // ---------- helpers ----------
+  function poly(g, pts) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); }
+  function ground(g, near, far, wide) { return [proj(-wide, near, 0), proj(wide, near, 0), proj(wide, far, 0), proj(-wide, far, 0)]; }
+  function wobbleLine(g, a, b, j) { const n = 6; g.beginPath(); g.moveTo(a.x, a.y); for (let i = 1; i <= n; i++) { const u = i / n; g.lineTo(a.x + (b.x - a.x) * u + (i < n ? (rand() - 0.5) * j : 0), a.y + (b.y - a.y) * u + (i < n ? (rand() - 0.5) * j : 0)); } g.stroke(); }
+  function hud(g, s, font, col, sub, back) {
+    g.save(); g.textBaseline = "top"; g.fillStyle = back || "transparent"; g.font = font(800, 40); g.fillStyle = col; g.fillText(s.label, 28, 22);
+    g.font = font(500, 20); g.fillStyle = sub; g.fillText(s.sub + "  ·  " + s.note, 30, 70); g.textAlign = "right"; g.font = font(700, 18); g.fillText("Best 31", W - 28, 28); g.restore();
+  }
+  const rub = (w, s) => w + " " + s + "px Rubik, system-ui, sans-serif";
+
+  // ---------- A: pictogram poster ----------
+  function pictogram(g, x, y, s, pose, ink) {
+    g.save(); g.translate(x, y); g.scale(s, s); g.strokeStyle = g.fillStyle = ink; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 0.16;
+    const L = (pts) => { g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(a, -b) : g.moveTo(a, -b)); g.stroke(); };
+    if (pose === "wall") { L([[-0.13, 0.08], [-0.1, 0.85]]); L([[0.13, 0.08], [0.1, 0.85]]); L([[0, 0.95], [0, 1.45]]); L([[-0.2, 1.42], [-0.12, 1.0], [0.05, 0.9]]); L([[0.2, 1.42], [0.12, 1.0], [-0.05, 0.9]]); g.beginPath(); g.arc(0, -1.72, 0.17, 0, 7); g.fill(); }
+    else if (pose === "keep") { L([[-0.3, 0.08], [-0.15, 0.8]]); L([[0.3, 0.08], [0.15, 0.8]]); L([[0, 0.9], [0, 1.45]]); L([[-0.55, 1.75], [-0.3, 1.4], [-0.1, 1.38]]); L([[0.55, 1.75], [0.3, 1.4], [0.1, 1.38]]); g.beginPath(); g.arc(0, -1.75, 0.17, 0, 7); g.fill(); }
+    else { L([[-0.35, 0.1], [-0.1, 0.5], [0, 0.85]]); L([[0.25, 0.15], [0.15, 0.55], [0, 0.85]]); L([[0, 0.9], [0.1, 1.45]]); L([[0.1, 1.42], [0.45, 1.9]]); L([[0.08, 1.4], [-0.3, 1.8]]); g.beginPath(); g.arc(0.15, -1.72, 0.17, 0, 7); g.fill(); }
+    g.restore();
+  }
+  function poster(g, sport) {
+    const s = sceneOf(sport), soccer = sport === "soccer", sky = soccer ? "#FFC845" : "#3DA5F4", turf = soccer ? "#22AA3A" : "#FF6B57", ink = "#1E2328", line = "#FAF7F0";
+    g.fillStyle = sky; g.fillRect(0, 0, W, H); g.fillStyle = turf; poly(g, ground(g, -3, 400, 400)); g.fill();
+    // stripes
+    g.fillStyle = "rgba(0,0,0,0.07)"; for (let i = 0; i < 14; i += 2) { poly(g, ground(g, i * 3, i * 3 + 3, 400)); g.fill(); }
+    g.strokeStyle = line; g.lineWidth = 4; for (const [a, b] of s.lines) { const p = proj(a[0], a[1], 0), q = proj(b[0], b[1], 0); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    if (s.goal) { const G = s.goal, a = proj(-G.w, G.y, 0), b = proj(-G.w, G.y, G.h), c = proj(G.w, G.y, G.h), d = proj(G.w, G.y, 0); g.fillStyle = "rgba(250,247,240,0.35)"; g.fillRect(b.x, b.y, c.x - b.x, a.y - b.y); g.strokeStyle = line; g.lineWidth = 7; g.lineCap = "square"; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.stroke(); }
+    if (s.posts) { const P = s.posts, m = proj(0, P.y, 0), bar = proj(0, P.y, P.bar), l = proj(-P.w, P.y, P.bar), r = proj(P.w, P.y, P.bar), lt = proj(-P.w, P.y, P.top), rt = proj(P.w, P.y, P.top); g.strokeStyle = ink; g.lineWidth = 6; g.lineCap = "square"; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(bar.x, bar.y); g.moveTo(l.x, l.y); g.lineTo(r.x, r.y); g.moveTo(l.x, l.y); g.lineTo(lt.x, lt.y); g.moveTo(r.x, r.y); g.lineTo(rt.x, rt.y); g.stroke();
+      // wind flag
+      g.fillStyle = ink; g.beginPath(); g.moveTo(rt.x, rt.y); g.lineTo(rt.x - 34, rt.y + 6); g.lineTo(rt.x, rt.y + 12); g.fill(); }
+    for (const [x, y, p] of s.people) { const q = proj(x, y, 0); g.fillStyle = "rgba(0,0,0,0.18)"; g.beginPath(); g.ellipse(q.x, q.y, q.s * 0.28, q.s * 0.06, 0, 0, 7); g.fill(); pictogram(g, q.x, q.y, q.s, p, ink); }
+    // trajectory dots
+    for (let i = 1; i < 14; i++) { const t = i / 14, p = s.path(t), q = proj(...p); g.fillStyle = line; g.beginPath(); g.arc(q.x, q.y, Math.max(2, q.s * 0.06), 0, 7); g.fill(); }
+    const b = proj(...s.ball); g.fillStyle = "#FAF7F0"; g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.arc(b.x, b.y, b.s * 0.2, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = ink; if (soccer) { g.beginPath(); g.arc(b.x, b.y, b.s * 0.07, 0, 7); g.fill(); }
+    hud(g, s, rub, ink, ink);
+  }
+
+  // ---------- B: coach's whiteboard ----------
+  function board(g, sport) {
+    rnd = 7; const s = sceneOf(sport), blue = "#2456C8", red = "#E0352B", black = "#1E2328";
+    g.fillStyle = "#F6F7F3"; g.fillRect(0, 0, W, H);
+    // ghost of an erased play
+    g.strokeStyle = "rgba(36,86,200,0.07)"; g.lineWidth = 18; g.lineCap = "round"; g.beginPath(); g.moveTo(80, 160); g.bezierCurveTo(300, 60, 600, 260, 900, 120); g.stroke(); g.beginPath(); g.moveTo(140, 470); g.lineTo(820, 330); g.stroke();
+    // aluminium frame
+    g.strokeStyle = "#B9BEC4"; g.lineWidth = 14; g.strokeRect(7, 7, W - 14, H - 14); g.fillStyle = "#B9BEC4"; g.fillRect(0, H - 22, W, 22);
+    g.fillStyle = red; g.fillRect(150, H - 30, 90, 14); g.fillStyle = blue; g.fillRect(260, H - 30, 90, 14);
+    g.strokeStyle = blue; g.lineWidth = 3.5; g.lineCap = "round";
+    // horizon as a sloppy marker line
+    wobbleLine(g, { x: 30, y: proj(0, 400, 0).y }, { x: W - 30, y: proj(0, 400, 0).y }, 3);
+    for (const [a, b] of s.lines) wobbleLine(g, proj(a[0], a[1], 0), proj(b[0], b[1], 0), 4);
+    if (s.goal) { const G = s.goal, a = proj(-G.w, G.y, 0), b = proj(-G.w, G.y, G.h), c = proj(G.w, G.y, G.h), d = proj(G.w, G.y, 0); g.strokeStyle = black; g.lineWidth = 5; wobbleLine(g, a, b, 3); wobbleLine(g, b, c, 3); wobbleLine(g, c, d, 3);
+      g.lineWidth = 1.5; g.strokeStyle = "rgba(30,35,40,0.45)"; for (let i = 1; i < 10; i++) { const u = i / 10; wobbleLine(g, { x: b.x + (c.x - b.x) * u, y: b.y }, { x: a.x + (d.x - a.x) * u, y: a.y }, 2); } for (let i = 1; i < 5; i++) { const u = i / 5; wobbleLine(g, { x: b.x, y: b.y + (a.y - b.y) * u }, { x: c.x, y: b.y + (a.y - b.y) * u }, 2); } }
+    if (s.posts) { const P = s.posts, m = proj(0, P.y, 0), bar = proj(0, P.y, P.bar), l = proj(-P.w, P.y, P.bar), r = proj(P.w, P.y, P.bar), lt = proj(-P.w, P.y, P.top), rt = proj(P.w, P.y, P.top); g.strokeStyle = black; g.lineWidth = 5; wobbleLine(g, m, bar, 2); wobbleLine(g, l, r, 2); wobbleLine(g, l, lt, 2); wobbleLine(g, r, rt, 2);
+      g.strokeStyle = red; g.lineWidth = 3; for (let i = 0; i < 3; i++) { const y = 170 + i * 26; wobbleLine(g, { x: 260, y }, { x: 160, y: y + 4 }, 3); wobbleLine(g, { x: 160, y: y + 4 }, { x: 176, y: y - 8 }, 1); wobbleLine(g, { x: 160, y: y + 4 }, { x: 178, y: y + 14 }, 1); } g.fillStyle = red; g.font = "700 26px 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive"; g.fillText("14 mph", 160, 265); }
+    for (const [x, y, p] of s.people) { const q = proj(x, y, 0), h = q.s * (p === "keep" ? 1.8 : 1.6), w = h * 0.36; g.fillStyle = "rgba(30,35,40,0.12)"; g.beginPath(); g.ellipse(q.x, q.y, w * 0.9, w * 0.22, 0, 0, 7); g.fill(); g.lineWidth = Math.max(4, q.s * 0.13);
+      if (p === "keep") { g.strokeStyle = blue; g.beginPath(); g.ellipse(q.x, q.y - h / 2, w * 0.95, h / 2, 0, 0, 7); g.stroke(); }
+      else { g.strokeStyle = red; wobbleLine(g, { x: q.x - w, y: q.y - h }, { x: q.x + w, y: q.y }, 2); wobbleLine(g, { x: q.x + w, y: q.y - h }, { x: q.x - w, y: q.y }, 2); } }
+    // dashed shot arrow
+    g.strokeStyle = black; g.lineWidth = 3.5; g.setLineDash([14, 12]); g.beginPath(); for (let i = 0; i <= 30; i++) { const q = proj(...s.path(i / 30 * 0.92)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); } g.stroke(); g.setLineDash([]);
+    const e = proj(...s.path(0.92)), f = proj(...s.path(0.88)), an = Math.atan2(e.y - f.y, e.x - f.x); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x - 16 * Math.cos(an - 0.5), e.y - 16 * Math.sin(an - 0.5)); g.moveTo(e.x, e.y); g.lineTo(e.x - 16 * Math.cos(an + 0.5), e.y - 16 * Math.sin(an + 0.5)); g.stroke();
+    const b = proj(...s.ball); g.fillStyle = black; g.beginPath(); g.arc(b.x, b.y, b.s * 0.2, 0, 7); g.fill(); g.fillStyle = "#F6F7F3"; g.beginPath(); g.arc(b.x - b.s * 0.06, b.y - b.s * 0.06, b.s * 0.05, 0, 7); g.fill();
+    const hand = (w, sz) => w + " " + sz + "px 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive"; hud(g, s, hand, black, blue);
+  }
+
+  // ---------- C: two-ink print ----------
+  function riso(g, sport) {
+    const s = sceneOf(sport), pink = "#FF4FA3", blue = "#1F7FD6", paper = "#F3EEE3";
+    g.fillStyle = paper; g.fillRect(0, 0, W, H);
+    const layer = (col, dx, dy, fn) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const q = c.getContext("2d"); q.fillStyle = q.strokeStyle = col; fn(q); g.save(); g.globalCompositeOperation = "multiply"; g.drawImage(c, dx, dy); g.restore(); };
+    const dots = (q, pts, step, r0, r1) => { q.save(); poly(q, pts); q.clip(); const top = Math.min(...pts.map(p => p.y)); for (let y = top; y < H; y += step) for (let x = (Math.round(y / step) % 2) * step / 2; x < W; x += step) { const u = (y - top) / (H - top), r = r0 + (r1 - r0) * u; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); } q.restore(); };
+    const soccer = sport === "soccer";
+    // blue ink: turf halftone, lines knocked out, figures
+    layer(blue, 0, 0, q => {
+      dots(q, ground(q, -3, 400, 400), 9, 1.2, 4.2);
+      q.globalCompositeOperation = "destination-out"; q.lineWidth = 5; for (const [a, b] of s.lines) { const p = proj(a[0], a[1], 0), r = proj(b[0], b[1], 0); q.beginPath(); q.moveTo(p.x, p.y); q.lineTo(r.x, r.y); q.stroke(); } q.globalCompositeOperation = "source-over";
+      for (const [x, y, p] of s.people) { const r = proj(x, y, 0), h = r.s * 1.7, w = r.s * 0.42; q.beginPath(); q.roundRect(r.x - w / 2, r.y - h * 0.82, w, h * 0.82, w / 2); q.fill(); q.beginPath(); q.arc(r.x, r.y - h * 0.95, w * 0.36, 0, 7); q.fill(); if (p === "keep") { q.lineWidth = w * 0.3; q.lineCap = "round"; q.beginPath(); q.moveTo(r.x - w * 0.4, r.y - h * 0.7); q.lineTo(r.x - w * 1.3, r.y - h * 1.05); q.moveTo(r.x + w * 0.4, r.y - h * 0.7); q.lineTo(r.x + w * 1.3, r.y - h * 1.05); q.stroke(); } }
+      q.font = rub(800, 40); q.textBaseline = "top"; q.fillText(s.label, 28, 22);
+    });
+    // pink ink, a little off register: sun/sky band, goal or posts, ball path, ball
+    layer(pink, 3, -2, q => {
+      q.globalAlpha = 0.9; q.beginPath(); q.arc(soccer ? 800 : 820, 95, 70, 0, 7); q.fill(); q.globalAlpha = 1;
+      q.fillRect(0, proj(0, 400, 0).y - 10, W, 10);
+      q.lineWidth = 8; q.lineCap = "square";
+      if (s.goal) { const G = s.goal, a = proj(-G.w, G.y, 0), b = proj(-G.w, G.y, G.h), c = proj(G.w, G.y, G.h), d = proj(G.w, G.y, 0); q.beginPath(); q.moveTo(a.x, a.y); q.lineTo(b.x, b.y); q.lineTo(c.x, c.y); q.lineTo(d.x, d.y); q.stroke(); q.save(); q.beginPath(); q.rect(b.x, b.y, c.x - b.x, a.y - b.y); q.clip(); q.lineWidth = 1.5; for (let x = b.x; x < c.x; x += 8) { q.beginPath(); q.moveTo(x, b.y); q.lineTo(x + 30, a.y); q.stroke(); } q.restore(); }
+      if (s.posts) { const P = s.posts, m = proj(0, P.y, 0), bar = proj(0, P.y, P.bar), l = proj(-P.w, P.y, P.bar), r = proj(P.w, P.y, P.bar), lt = proj(-P.w, P.y, P.top), rt = proj(P.w, P.y, P.top); q.beginPath(); q.moveTo(m.x, m.y); q.lineTo(bar.x, bar.y); q.moveTo(l.x, l.y); q.lineTo(r.x, r.y); q.moveTo(l.x, l.y); q.lineTo(lt.x, lt.y); q.moveTo(r.x, r.y); q.lineTo(rt.x, rt.y); q.stroke(); for (let i = 0; i < 4; i++) { q.fillRect(140 + i * 6, 200 + i * 30, 150 - i * 20, 8); } q.font = rub(800, 22); q.fillText("← 14 mph", 140, 330); }
+      for (let i = 1; i < 16; i++) { const p = proj(...s.path(i / 16)); q.beginPath(); q.arc(p.x, p.y, Math.max(2.5, p.s * 0.07), 0, 7); q.fill(); }
+      const b = proj(...s.ball); q.beginPath(); q.arc(b.x, b.y, b.s * 0.2, 0, 7); q.fill();
+      q.font = rub(500, 20); q.textBaseline = "top"; q.fillText(s.sub + "  ·  " + s.note, 30, 70); q.textAlign = "right"; q.font = rub(700, 18); q.fillText("Best 31", W - 28, 28);
+    });
+  }
+
+  const LOOK = { poster, board, riso };
+  function paint() { for (const c of document.querySelectorAll("canvas")) { c.width = W; c.height = H; LOOK[c.dataset.look](c.getContext("2d"), c.dataset.sport); } }
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(paint); paint();
+})();
+</script>
+</body>
+</html>

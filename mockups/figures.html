@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pictogram figures and 3D camera</title>
+<meta name="claude:search" content="Design review for a browser sports game in a flat pictogram poster style. Six versions of the pictogram players in four poses, then a 3D free-kick scene you can drag to orbit the camera and replay the shot from any angle. Similar to sports broadcast replays and 1970s games pictograms.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root { --paper:#FAF7F0; --ink:#1E2328; --soft:#4C5966; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper:#2C343D; --ink:#FAF7F0; --soft:#C9CED4; } }
+:root[data-theme="dark"] { --paper:#2C343D; --ink:#FAF7F0; --soft:#C9CED4; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 Rubik, system-ui, sans-serif; overflow-x: clip; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-weight: 800; font-size: 32px; line-height: 1.1; margin: 0 0 8px; } h2 { font-weight: 800; font-size: 24px; margin: 40px 0 4px; }
+p { margin: 6px 0; max-width: 72ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; margin-top: 14px; }
+.card { border: 3px solid #000; box-shadow: 5px 5px 0 #000; background: #FAF7F0; color: #1E2328; }
+.card canvas { display: block; width: 100%; aspect-ratio: 2/1; }
+.card div { padding: 8px 12px 10px; border-top: 3px solid #000; } .card b { font-weight: 800; } .card span { display: block; font-size: 14px; color: #4C5966; }
+.tag { display: inline-block; border: 3px solid #000; background: #FFC845; color: #000; font-weight: 700; padding: 0 7px; margin-right: 6px; }
+.stage { position: relative; margin-top: 14px; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+#three { display: block; width: 100%; aspect-ratio: 16/9; touch-action: none; cursor: grab; }
+#three:active { cursor: grabbing; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; align-items: center; }
+.bar span { font-weight: 700; margin-right: 4px; }
+button { min-height: 44px; padding: 0 14px; border: 3px solid #000; border-radius: 0; background: #FAF7F0; color: #000; font: 700 15px Rubik, system-ui, sans-serif; cursor: pointer; box-shadow: 3px 3px 0 #000; }
+button[aria-pressed=true] { background: #22AA3A; }
+button:focus-visible { outline: 3px solid #3DA5F4; outline-offset: 2px; }
+ul { max-width: 72ch; padding-left: 20px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Pictogram players, and a camera that goes anywhere</h1>
+<p>Six takes on the figures. Each card shows the same four poses: a wall player, a keeper, a runner and a jumping blocker. The first one is the old version for comparison.</p>
+<div class="grid" id="grid"></div>
+
+<h2>The 3D version: drag to look around</h2>
+<p>Yes, this works. The physics in Dad Sports was already full 3D, so only the camera is new. Aiming stays exactly as it is, from behind the ball. Once you let go, the camera is free: drag to orbit, or pick an angle and watch it again.</p>
+<div class="stage"><canvas id="three" aria-label="A free kick in 3D. Drag to move the camera around the shot."></canvas></div>
+<div class="bar"><span>Camera</span><button data-cam="behind" aria-pressed="true">Behind the ball</button><button data-cam="tv">TV side</button><button data-cam="goal">Behind the goal</button><button data-cam="blimp">Blimp</button><button data-cam="ride">Ride the ball</button></div>
+<div class="bar"><span>Figures</span><button data-style="flat">B</button><button data-style="taper" aria-pressed="true">C</button><button data-style="block">D</button><button data-style="outline">E</button><button data-style="gap">F</button></div>
+<p style="margin-top:14px">How it could work in the game:</p>
+<ul>
+<li>Aim from behind the ball, same pull-back control as Dad Sports.</li>
+<li>After you let go, the camera follows the ball the way a TV broadcast would, choosing its own angle for each sport.</li>
+<li>After every shot, Replay lets you drag the camera anywhere and scrub through it. The best shot of the run gets saved as a replay.</li>
+<li>The figures are flat cutouts that always turn to face the camera, so they stay crisp pictograms from any angle.</li>
+</ul>
+</main>
+<script>
+{
+"use strict";
+// ---------- Poses: front view, meters, feet at z = 0. Limbs: [points, width at start, width at end, in front?] ----------
+const P = {
+  wall: { head: [0, 1.74], sh: [[-0.21, 1.47], [0.21, 1.47]], hip: [[-0.13, 0.95], [0.13, 0.95]],
+    arms: [[[-0.2, 1.42], [-0.25, 1.16], [0.07, 1.02]], [[0.2, 1.42], [0.25, 1.16], [-0.07, 1.02]]], legs: [[[-0.1, 0.95], [-0.12, 0.5], [-0.13, 0.04], [-0.27, 0.04]], [[0.1, 0.95], [0.12, 0.5], [0.13, 0.04], [0.27, 0.04]]], front: [0, 1] },
+  keep: { head: [0, 1.7], sh: [[-0.22, 1.44], [0.22, 1.44]], hip: [[-0.13, 0.92], [0.13, 0.92]],
+    arms: [[[-0.2, 1.4], [-0.5, 1.55], [-0.66, 1.86]], [[0.2, 1.4], [0.5, 1.55], [0.66, 1.86]]], legs: [[[-0.1, 0.93], [-0.34, 0.55], [-0.36, 0.04], [-0.5, 0.04]], [[0.1, 0.93], [0.34, 0.55], [0.36, 0.04], [0.5, 0.04]]], front: [] },
+  run: { head: [0.16, 1.72], sh: [[-0.06, 1.47], [0.16, 1.47]], hip: [[-0.07, 0.95], [0.1, 0.95]],
+    arms: [[[0.02, 1.42], [-0.22, 1.2], [-0.32, 0.96]], [[0.08, 1.42], [0.3, 1.2], [0.47, 1.38]]], legs: [[[0, 0.95], [-0.16, 0.52], [-0.42, 0.24], [-0.5, 0.33]], [[0.03, 0.95], [0.38, 0.72], [0.28, 0.3], [0.4, 0.27]]], front: [1, 3] },
+  jump: { head: [0, 1.76], sh: [[-0.21, 1.49], [0.21, 1.49]], hip: [[-0.13, 0.97], [0.13, 0.97]],
+    arms: [[[-0.2, 1.45], [-0.3, 1.75], [-0.26, 2.08]], [[0.2, 1.45], [0.3, 1.75], [0.26, 2.08]]], legs: [[[-0.1, 0.97], [-0.16, 0.55], [-0.1, 0.12], [-0.2, 0.06]], [[0.1, 0.97], [0.16, 0.55], [0.1, 0.12], [0.2, 0.06]]], front: [] }
+};
+const ARM = 0.12, LEG = 0.15, HEAD = 0.145;
+
+// ---------- Drawing a figure in local meters (call with the context already scaled, y up) ----------
+function quadPath(g, a, b, wa, wb) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; g.moveTo(a[0] + nx * wa / 2, a[1] + ny * wa / 2); g.lineTo(b[0] + nx * wb / 2, b[1] + ny * wb / 2); g.lineTo(b[0] - nx * wb / 2, b[1] - ny * wb / 2); g.lineTo(a[0] - nx * wa / 2, a[1] - ny * wa / 2); g.closePath(); g.fill(); g.beginPath(); } // each piece is filled on its own, so overlaps never cancel out
+function limbShape(g, pts, w0, w1, grow, joints) {
+  const n = pts.length - 1;
+  for (let i = 0; i < n; i++) { const wa = w0 + (w1 - w0) * i / n + grow, wb = w0 + (w1 - w0) * (i + 1) / n + grow; quadPath(g, pts[i], pts[i + 1], wa, wb); }
+  if (joints) for (let i = 1; i < n; i++) { const w = w0 + (w1 - w0) * i / n + grow; g.moveTo(pts[i][0] + w / 2, pts[i][1]); g.arc(pts[i][0], pts[i][1], w / 2, 0, 7); g.fill(); g.beginPath(); }
+}
+function torso(g, f, grow) { const [a, b] = f.sh, [c, d] = f.hip; g.moveTo(a[0] - grow, a[1] + grow); g.lineTo(b[0] + grow, b[1] + grow); g.lineTo(d[0] + grow, d[1] - grow); g.lineTo(c[0] - grow, c[1] - grow); g.closePath(); g.fill(); g.beginPath(); }
+// The leg list ends in a foot point; some styles drop it
+const legPts = (l, feet) => feet ? l : l.slice(0, 3);
+const limbs = f => [...f.arms.map(a => ({ pts: a, w0: ARM, w1: ARM * 0.82, leg: 0 })), ...f.legs.map(l => ({ pts: l, w0: LEG, w1: LEG * 0.8, leg: 1 }))];
+
+const STYLE = {
+  // A: the old version (round ends, separate sticks)
+  old(g, f, ink) {
+    g.strokeStyle = g.fillStyle = ink; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 0.16;
+    const L = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
+    for (const a of f.arms) L(a); for (const l of f.legs) L(l.slice(0, 3)); L([[(f.sh[0][0] + f.sh[1][0]) / 2, f.sh[0][1]], [(f.hip[0][0] + f.hip[1][0]) / 2, f.hip[0][1]]]);
+    g.beginPath(); g.arc(...f.head, 0.17, 0, 7); g.fill();
+  },
+  // B: one solid body, flat-cut ends, round elbows and knees, little feet
+  flat(g, f, ink, grow) { grow = grow || 0; g.fillStyle = ink; g.beginPath(); torso(g, f, grow); for (const m of limbs(f)) limbShape(g, legPts(m.pts, m.leg), m.leg ? LEG : ARM, m.leg ? LEG : ARM, grow * 2, true); g.fill("nonzero"); g.beginPath(); g.arc(...f.head, HEAD + grow, 0, 7); g.fill(); },
+  // C: tapered limbs that flow out of the body, wedge feet
+  taper(g, f, ink, grow) { grow = grow || 0; g.fillStyle = ink; g.beginPath(); torso(g, f, grow); for (const m of limbs(f)) { limbShape(g, legPts(m.pts, 0), m.w0 * 1.15, m.w1 * 0.85, grow * 2, true); if (m.leg) { const [, , k, t] = m.pts; quadPath(g, k, t, LEG * 0.72 + grow * 2, 0.05 + grow * 2); } } g.fill("nonzero"); g.beginPath(); g.arc(...f.head, HEAD + grow, 0, 7); g.fill(); },
+  // D: blocky, mitred joints and a square head, to match the studio's square corners
+  block(g, f, ink, grow) { grow = grow || 0; g.fillStyle = g.strokeStyle = ink; g.lineCap = "butt"; g.lineJoin = "miter"; g.miterLimit = 3; g.beginPath(); torso(g, f, grow); g.fill();
+    for (const m of limbs(f)) { g.lineWidth = (m.leg ? LEG : ARM) * 1.05 + grow * 2; g.beginPath(); legPts(m.pts, m.leg).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
+    const h = HEAD * 0.95 + grow; g.fillRect(f.head[0] - h, f.head[1] - h, h * 2, h * 2); },
+  // E: C's shape, filled with a team color, the studio's black outline and hard shadow
+  outline(g, f, ink, grow, team) { const o = 0.045; g.save(); g.translate(0.05, -0.05); STYLE.taper(g, f, "#000", o); g.restore(); STYLE.taper(g, f, "#000", o); STYLE.taper(g, f, team || "#FAF7F0"); },
+  // F: C's shape, with a thin gap of field color where limbs cross the body, like the classic signs
+  gap(g, f, ink, grow, team, bg) {
+    const front = new Set(f.front), all = limbs(f), part = (m, w) => { g.beginPath(); limbShape(g, legPts(m.pts, 0), m.w0 * 1.15 + w, m.w1 * 0.85 + w, 0, true); if (m.leg) quadPath(g, m.pts[2], m.pts[3], LEG * 0.72 + w, 0.05 + w); };
+    g.fillStyle = ink; g.beginPath(); torso(g, f, 0); g.fill(); all.forEach((m, i) => { if (!front.has(i)) { part(m, 0); g.fill(); } });
+    all.forEach((m, i) => { if (front.has(i)) { g.fillStyle = bg; part(m, 0.07); g.fill(); g.fillStyle = ink; part(m, 0); g.fill(); } });
+    g.beginPath(); g.arc(...f.head, HEAD, 0, 7); g.fill();
+  }
+};
+const NAMES = [["old", "A. The old one", "Round ends on separate sticks. For comparison."], ["flat", "B. One solid body", "Torso and limbs are one shape. Ends cut flat, elbows and knees rounded, small feet."],
+  ["taper", "C. Tapered", "Limbs flow out of the body and narrow toward hands and feet. Wedge feet. Closest to classic sign figures."], ["block", "D. Blocky", "Mitred joints and a square head, to match the studio's square corners."],
+  ["outline", "E. Cutout", "C's shape in a team color with the studio's black outline and hard shadow."], ["gap", "F. Overlap gaps", "C's shape, with a thin gap where a limb crosses the body, so crossed arms and running legs read clearly."]];
+const FIELD = [["#FFC845", "#22AA3A"], ["#3DA5F4", "#FF6B57"], ["#FFC845", "#22AA3A"], ["#3DA5F4", "#FF6B57"], ["#FFC845", "#22AA3A"], ["#3DA5F4", "#FF6B57"]];
+
+function card([id, name, note], i) {
+  const el = document.createElement("div"); el.className = "card"; const c = document.createElement("canvas"), t = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); b.textContent = name; s.textContent = note; t.append(b, s); el.append(c, t); document.getElementById("grid").append(el);
+  const W = 720, H = 360; c.width = W; c.height = H; const g = c.getContext("2d"), [sky, turf] = FIELD[i];
+  g.fillStyle = sky; g.fillRect(0, 0, W, H); g.fillStyle = turf; g.fillRect(0, H * 0.72, W, H); g.fillStyle = "rgba(250,247,240,0.9)"; g.fillRect(0, H * 0.72, W, 4);
+  ["wall", "keep", "run", "jump"].forEach((k, j) => { g.save(); g.translate(95 + j * 177, H * 0.86 - (k === "jump" ? 28 : 0)); g.scale(118, -118); g.fillStyle = "rgba(0,0,0,0.18)"; g.beginPath(); g.ellipse(0, k === "jump" ? -0.24 : 0, 0.34, 0.06, 0, 0, 7); g.fill(); STYLE[id](g, P[k], "#1E2328", 0, j % 2 ? "#FF6B57" : "#FAF7F0", sky); g.restore(); });
+}
+NAMES.forEach(card);
+
+// ---------- The 3D free kick ----------
+const cv = document.getElementById("three"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, style = "taper";
+const GOAL = { y: 16, w: 3.66, h: 2.44 }, WALLY = 9.15, R = 0.2;
+const people = [[-1.55, WALLY, "wall", "#FF6B57"], [-0.95, WALLY, "jump", "#FF6B57"], [-0.35, WALLY, "wall", "#FF6B57"], [0.25, WALLY, "wall", "#FF6B57"], [-1.0, 16.35, "keep", "#3DA5F4"]];
+// The shot, worked out in full first (same model as Dad Sports' free kick: drag, gravity, curl that fades)
+const path = (() => { const DT = 1 / 240, L = 20 * Math.PI / 180, a = -0.17; let spin = 1.5, p = [0, 0, R], u = [19.5 * Math.cos(L) * Math.sin(a), 19.5 * Math.cos(L) * Math.cos(a), 19.5 * Math.sin(L)]; const out = [p.slice()]; let net = false;
+  for (let i = 1; i < 4 / DT; i++) { const sp = Math.hypot(...u), c = net ? 0 : 0.46 * spin; u[0] += (-0.01 * sp * u[0] + c * u[1]) * DT; u[1] += (-0.01 * sp * u[1] - c * u[0]) * DT; u[2] += (-9.8 - 0.01 * sp * u[2]) * DT; for (let j = 0; j < 3; j++) p[j] += u[j] * DT; spin *= 1 - 0.2 * DT;
+    if (p[2] < R) { p[2] = R; u[2] = Math.abs(u[2]) * 0.4; u[0] *= 0.8; u[1] *= 0.8; } if (p[1] > GOAL.y) net = true; if (net && p[1] > GOAL.y + 1.1) { p[1] = GOAL.y + 1.1; u[1] = -Math.abs(u[1]) * 0.1; u[0] *= 0.5; } if (i % 4 === 0) out.push(p.slice()); }
+  return out; })();
+const ballAt = t => { const f = Math.max(0, Math.min(path.length - 1.001, t * 60)), i = Math.floor(f), u = f - i; return path[i].map((v, j) => v + (path[i + 1][j] - v) * u); };
+
+// Orbit camera: looks at a target from yaw (0 = behind the ball), pitch and distance
+const CAMS = { behind: { t: [0, 6.5, 0.6], yaw: 0, pitch: 0.13, d: 10.5 }, tv: { t: [0, 8.5, 1], yaw: -1.32, pitch: 0.2, d: 17 }, goal: { t: [0, 8, 1.2], yaw: Math.PI - 0.3, pitch: 0.2, d: 17 }, blimp: { t: [0, 9, 0], yaw: 0.35, pitch: 1.15, d: 30 }, ride: null };
+let cam = Object.assign({}, CAMS.behind, { t: CAMS.behind.t.slice() }), want = "behind", drag = null, clock = 0;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+let E = null; // eye: position and axes
+function setEye() { const c = Math.cos(cam.pitch), pos = [cam.t[0] - Math.sin(cam.yaw) * c * cam.d, cam.t[1] - Math.cos(cam.yaw) * c * cam.d, Math.max(0.3, cam.t[2] + Math.sin(cam.pitch) * cam.d)], f = norm(sub(cam.t, pos)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f); E = { pos, f, r, u, F: Math.min(W, H * 1.6) * 0.95 }; }
+const view = p => { const d = sub(p, E.pos); return [dot(d, E.r), dot(d, E.u), dot(d, E.f)]; };
+const scr = v => [W / 2 + v[0] * E.F / v[2], H * 0.52 - v[1] * E.F / v[2]];
+const NEAR = 0.15;
+function clipPoly(pts) { const v = pts.map(view), out = []; for (let i = 0; i < v.length; i++) { const a = v[i], b = v[(i + 1) % v.length], ai = a[2] > NEAR, bi = b[2] > NEAR; if (ai) out.push(a); if (ai !== bi) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push(a.map((x, j) => x + (b[j] - x) * t)); } } return out.map(scr); }
+function fillPoly(pts, col) { const s = clipPoly(pts); if (s.length < 3) return; ctx.fillStyle = col; ctx.beginPath(); s.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fill(); }
+function line3(a, b, w, col) { let A = view(a), B = view(b); if (A[2] < NEAR && B[2] < NEAR) return; if (A[2] < NEAR) A = A.map((x, j) => x + (B[j] - x) * (NEAR - A[2]) / (B[2] - A[2])); if (B[2] < NEAR) B = B.map((x, j) => x + (A[j] - x) * (NEAR - B[2]) / (A[2] - B[2])); const z = (A[2] + B[2]) / 2; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, w * E.F / z); ctx.beginPath(); ctx.moveTo(...scr(A)); ctx.lineTo(...scr(B)); ctx.stroke(); }
+// A flat ground strip (field lines are thin quads on the grass)
+const strip = (a, b, w, col) => { const d = norm(sub(b, a)), n = [-d[1] * w / 2, d[0] * w / 2, 0]; fillPoly([[a[0] + n[0], a[1] + n[1], 0.001], [b[0] + n[0], b[1] + n[1], 0.001], [b[0] - n[0], b[1] - n[1], 0.001], [a[0] - n[0], a[1] - n[1], 0.001]], col); };
+
+function draw3() {
+  setEye(); const sky = "#FFC845", turf = "#22AA3A", chalk = "#FAF7F0", ink = "#1E2328";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  fillPoly([[-300, -300, 0], [300, -300, 0], [300, 300, 0], [-300, 300, 0]], turf);
+  for (let i = -6; i < 10; i += 2) fillPoly([[-40, i * 4, 0.0005], [40, i * 4, 0.0005], [40, i * 4 + 4, 0.0005], [-40, i * 4 + 4, 0.0005]], "rgba(0,0,0,0.07)");
+  for (const [a, b] of [[[-34, 16], [34, 16]], [[-20.16, 16], [-20.16, -0.5]], [[20.16, 16], [20.16, -0.5]], [[-20.16, -0.5], [20.16, -0.5]], [[-9.16, 16], [-9.16, 10.5]], [[9.16, 16], [9.16, 10.5]], [[-9.16, 10.5], [9.16, 10.5]]]) strip([a[0], a[1], 0], [b[0], b[1], 0], 0.12, chalk);
+  // things to draw, far to near
+  const t = clock % 3.6, b = ballAt(Math.max(0, t - 0.5)), items = [];
+  const G = GOAL, posts = [[[-G.w, G.y, 0], [-G.w, G.y, G.h]], [[G.w, G.y, 0], [G.w, G.y, G.h]], [[-G.w, G.y, G.h], [G.w, G.y, G.h]]];
+  items.push({ z: view([0, G.y + 0.6, 1])[2], f: () => {
+    const back = G.y + 1.2; ctx.globalAlpha = 0.55; for (let x = -G.w; x <= G.w + 0.01; x += 0.4) line3([x, back, 0], [x, back, G.h * 0.8], 0.02, chalk); for (let z = 0; z <= G.h * 0.8; z += 0.4) line3([-G.w, back, z], [G.w, back, z], 0.02, chalk);
+    for (const s of [-1, 1]) { for (let z = 0; z <= G.h; z += 0.4) line3([s * G.w, G.y, z], [s * G.w, back, Math.min(z, G.h * 0.8)], 0.02, chalk); line3([s * G.w, G.y, G.h], [s * G.w, back, G.h * 0.8], 0.02, chalk); }
+    for (let x = -G.w; x <= G.w + 0.01; x += 0.4) line3([x, G.y, G.h], [x, back, G.h * 0.8], 0.02, chalk); ctx.globalAlpha = 1; for (const [p, q] of posts) line3(p, q, 0.12, chalk); } });
+  for (const [x, y, pose, team] of people) items.push({ z: view([x, y, 1])[2], f: () => figure3([x, y, 0], P[pose], team, x) });
+  if (b) items.push({ z: view(b)[2] - 0.01, f: () => { const v = view(b); if (v[2] < NEAR) return; const s = scr(v), r = R * E.F / v[2]; ctx.fillStyle = "#FAF7F0"; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(s[0], s[1], r * 0.35, 0, 7); ctx.fill(); } });
+  // shadows go first, on the grass
+  for (const [x, y] of people) shadow([x, y, 0], 0.36); if (b) shadow([b[0], b[1], 0], R * (1.4 - Math.min(0.6, b[2] * 0.15)));
+  items.sort((p, q) => q.z - p.z).forEach(o => o.f());
+  // HUD
+  ctx.fillStyle = ink; ctx.font = "800 " + Math.max(22, W * 0.034) + "px Rubik, system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.fillText("Level 12", 16, 14); ctx.font = "500 " + Math.max(13, W * 0.016) + "px Rubik, system-ui, sans-serif"; ctx.fillText("Free kick · drag to look around", 18, 16 + Math.max(22, W * 0.034) * 1.15);
+}
+function shadow(p, r) { const v = view(p); if (v[2] < NEAR) return; const s = scr(v), k = E.F / v[2], squash = Math.max(0.12, Math.abs(dot(E.f, [0, 0, -1]))); ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.beginPath(); ctx.ellipse(s[0], s[1], r * k, r * k * squash, 0, 0, 7); ctx.fill(); }
+// Figures are flat cutouts that turn to face the camera; feet on the ground point
+function figure3(p, f, team, x) { const v = view(p); if (v[2] < NEAR) return; const s = scr(v), k = E.F / v[2]; ctx.save(); ctx.translate(s[0], s[1]); const up = scr(view([p[0], p[1], 1]));
+  const tilt = Math.atan2(up[0] - s[0], s[1] - up[1]), tall = Math.hypot(up[0] - s[0], up[1] - s[1]); ctx.rotate(tilt); ctx.scale(k, -Math.max(tall, k * 0.18)); STYLE[style](ctx, f, "#1E2328", 0, team, "#22AA3A"); ctx.restore(); }
+
+function resize() { W = cv.clientWidth; H = cv.clientHeight; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; }
+new ResizeObserver(resize).observe(cv); resize();
+let then = 0;
+function frame(now) { const dt = Math.min(0.05, (now - then) / 1000 || 0); then = now; clock += dt;
+  if (!drag) { let g = CAMS[want]; if (want === "ride") { const t = clock % 3.6, b = ballAt(Math.max(0, t - 0.5)), a = ballAt(Math.max(0, t - 0.55)); const yaw = Math.atan2(b[0] - a[0], b[1] - a[1] + 1e-4); g = { t: [b[0], b[1] + 2, b[2]], yaw: t < 0.55 ? 0 : yaw, pitch: 0.18, d: 4.2 }; }
+    const e = Math.min(1, dt * (want === "ride" ? 8 : 2.5)); let dy = g.yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.yaw += dy * e; cam.pitch += (g.pitch - cam.pitch) * e; cam.d += (g.d - cam.d) * e; for (let j = 0; j < 3; j++) cam.t[j] += (g.t[j] - cam.t[j]) * e; }
+  draw3(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+cv.addEventListener("pointermove", e => { if (!drag) return; cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.008; cam.pitch = Math.max(0.02, Math.min(1.45, drag.pitch + (e.clientY - drag.y) * 0.006)); if (want === "ride") { want = "free"; } });
+const end = () => { if (drag) { CAMS.free = { t: cam.t.slice(), yaw: cam.yaw, pitch: cam.pitch, d: cam.d }; want = "free"; drag = null; mark(); } };
+cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+cv.addEventListener("wheel", e => { e.preventDefault(); cam.d = Math.max(4, Math.min(45, cam.d * (1 + Math.sign(e.deltaY) * 0.1))); if (CAMS.free) CAMS.free.d = cam.d; if (want !== "free") { CAMS.free = { t: cam.t.slice(), yaw: cam.yaw, pitch: cam.pitch, d: cam.d }; want = "free"; mark(); } }, { passive: false });
+function mark() { for (const x of document.querySelectorAll("[data-cam]")) x.setAttribute("aria-pressed", x.dataset.cam === want); for (const x of document.querySelectorAll("[data-style]")) x.setAttribute("aria-pressed", x.dataset.style === style); }
+for (const x of document.querySelectorAll("[data-cam]")) x.onclick = () => { want = x.dataset.cam; mark(); };
+for (const x of document.querySelectorAll("[data-style]")) x.onclick = () => { style = x.dataset.style; mark(); };
+if (document.fonts) document.fonts.ready.then(() => { document.getElementById("grid").textContent = ""; NAMES.forEach(card); });
+}
+</script>
+</body>
+</html>
