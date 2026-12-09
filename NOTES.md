@@ -92,6 +92,23 @@ palette, mint frame, pale glass panel that flashes when hit. The frame shows fai
 - Fine search: every level makeable (about 0.2% to 0.6% of a power/aim/curl/height grid at k12 to k24).
 - Standard camera is high (pitch 0.42) so the panel, monolith and frame are all in view, also on a phone held upright.
 
+## Polish pass (9 Dec 2026)
+- Fixed: the Bank shot commit (3bad5e8) had pasted the bank's crossbar code into the free kick too, so every free kick
+  shot crashed. Found by the difficulty check below; fixed here.
+- Level changes: a 0.9 s wash in the sport's mist color hides the swap; the new level opens with the camera already
+  in place, drifting in slightly (no drift with reduced motion). A miss fades back in 0.5 s. The scene keeps moving
+  during the fade (no freeze). Taps are ignored mid-fade.
+- Sound tuned to the islands: no crowd. A hit is a rising bell arpeggio over a shimmer (+ two high notes for a bonus);
+  a miss is two soft falling notes; blocks and the keeper get a low thump with an energy zing; the hoop rim and the
+  bank panel have their own glassy pings; a soft whoosh on level change.
+- Menu: each sport's button shows a real frame of it, drawn once by the game's own renderer (`thumbs()` in game.js),
+  with the camera fitted to that sport's key objects. Picture above the name; 30 px tall on short sideways phones.
+- Difficulty: share of a power x height x curl x aim grid that scores, at levels 1 / 3 / 6 / 10 / 15 / 21:
+  free kick 12.8 / 6.0 / 4.8 / 3.0 / 1.8 / 1.3; field goal 9.7 / 3.4 / 1.4 / 0.7 / 0.2 / 0.3;
+  chip 4.9 / 2.8 / 1.3 / 0.6 / 0.2 / 0.03; hoop 3.1 / 1.8 / 0.9 / 0.4 / 0.1 / 0.01; bank 15 / 14 / 8.9 / 4.3 / 0.6 / 0.7.
+  Hoop was retuned to start easier (bigger, lower, closer ring); bank to start a little tighter and shrink slower.
+  Scratch scripts: `curve.js`, `bankdiag.js` (not in the repo).
+
 ## How it plays
 - One sport per run (owner, 9 Dec 2026): the menu has a button per sport and each run is endless levels of that
   sport. No mixed main event. Each sport has its own best (`endless-overtime-best`, keyed by sport id).

@@ -77,7 +77,6 @@
       for (const sd of [-1, 1]) { const dx = p[0] - (gx + sd * (L.w + 0.06)), dy = p[1] - L.dist, d = Math.hypot(dx, dy); if (d < R + 0.06 && p[2] < L.h + 0.06) bounce([dx / d, dy / d, 0], R + 0.06 - d, t); }
       { const dz = p[2] - L.h - 0.06, dy = p[1] - L.dist, d = Math.hypot(dz, dy); if (Math.abs(p[0] - gx) < L.w + 0.1 && d < R + 0.06) bounce([0, dy / d, dz / d], R + 0.06 - d, t); }
       // Over the line
-      for (const bz of L.z0 > 0 ? [L.z0, top] : [top]) { const dz = p[2] - bz, dy = p[1] - L.dist, d = Math.hypot(dz, dy); if (Math.abs(p[0] - gx) < L.w + 0.1 && d < R + 0.06) { const n = [dy / d, dz / d], dn = u[1] * n[0] + u[2] * n[1]; p[1] += n[0] * (R + 0.06 - d); p[2] += n[1] * (R + 0.06 - d); if (dn < 0) { u[1] -= 1.6 * dn * n[0]; u[2] -= 1.6 * dn * n[1]; ev(t, "post", -dn / 12); } } }
       if (!o.cross && y0 < L.dist && p[1] >= L.dist) {
         o.cross = { t, x: p[0], z: p[2] }; const dx = Math.abs(p[0] - gx);
         if (dx < L.w && p[2] < L.h) { net = true; if (!o.result) { decide("goal", t + 0.1); if (dx > L.w * 0.62 && p[2] > L.h * 0.55) o.bonus = "Corner"; } }
@@ -247,8 +246,8 @@
   // is this same circle and tube.
   const HP = { vMin: 6, vMax: 22, drag: 0.006, curve: 0.22, loft: 52, up: 16, down: 20, over: 8, wind: 0.035, roll: 3.2, bounce: 0.3, tube: 0.07 };
   function hoopLayout(k, rnd) {
-    const dist = Math.min(30, 9 + 1.1 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(8, 0.6 * k) * (0.35 + 0.65 * rnd());
-    const z = 3 + Math.min(4.5, 0.28 * k) + (rnd() - 0.5) * Math.min(2, 0.15 * k), rr = Math.max(0.5, 1.05 - 0.03 * k);
+    const dist = Math.min(30, 8 + 1.1 * k), side = rnd() < 0.5 ? -1 : 1, gx = side * Math.min(8, 0.6 * k) * (0.35 + 0.65 * rnd());
+    const z = 2.6 + Math.min(4.8, 0.3 * k) + (rnd() - 0.5) * Math.min(2, 0.15 * k), rr = Math.max(0.5, 1.3 - 0.04 * k);
     const n = k < 3 ? 0 : Math.min(3, 1 + Math.floor((k - 3) / 4)), float = [];
     for (let i = 0; i < n; i++) { const u = (i + 1) / (n + 1), y = 4 + (dist - 6) * u; float.push({ x: gx * y / dist + (rnd() - 0.5) * 1.2, y, z: 2 + rnd() * 3 + z * 0.4 * u, amp: 0.6 + rnd() * 0.8, per: 2.4 + rnd() * 1.6, ph: rnd() * 6.28 }); }
     return {
@@ -275,7 +274,7 @@
       if (p[2] < floor + R && prev[2] >= floor + R - 0.05) { p[2] = floor + R; if (u[2] < -1) { ev(t, "ground", -u[2] / 8); u[2] = -u[2] * HP.bounce; u[0] = vx + (u[0] - vx) * 0.6; u[1] *= 0.6; spin *= 0.4; } else u[2] = 0; }
       // the rim: a thin tube round the ring's circle
       { const c = [gx, L.dist, L.z], dx = p[0] - c[0], dy = p[1] - c[1], hd = Math.hypot(dx, dy) || 1e-6, q = [c[0] + dx / hd * L.rr, c[1] + dy / hd * L.rr, c[2]], n = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], d = Math.hypot(n[0], n[1], n[2]);
-        if (d < R + HP.tube) { for (let j = 0; j < 3; j++) n[j] /= d; for (let j = 0; j < 3; j++) p[j] += n[j] * (R + HP.tube - d); const dn = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (dn < 0) { for (let j = 0; j < 3; j++) u[j] = (u[j] - 1.6 * dn * n[j]) * 0.85; if (t - lastRim > 0.08) { ev(t, "post", -dn / 10); lastRim = t; } o.rim = o.rim || { t }; spin *= 0.3; } } }
+        if (d < R + HP.tube) { for (let j = 0; j < 3; j++) n[j] /= d; for (let j = 0; j < 3; j++) p[j] += n[j] * (R + HP.tube - d); const dn = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (dn < 0) { for (let j = 0; j < 3; j++) u[j] = (u[j] - 1.6 * dn * n[j]) * 0.85; if (t - lastRim > 0.08) { ev(t, "rim", -dn / 10); lastRim = t; } o.rim = o.rim || { t }; spin *= 0.3; } } }
       // down through the ring
       if (!o.cross && prev[2] >= L.z && p[2] < L.z) {
         const dh = Math.hypot(p[0] - gx, p[1] - L.dist);
@@ -315,10 +314,10 @@
   // into the frame. It only counts if it banks first. The panel and monolith drawn in realm.js are these same shapes.
   const BK = { e: 0.86, thick: 0.05 };
   function bankLayout(k, rnd) {
-    const dist = Math.min(24, 16 + 0.5 * k), w = Math.max(0.9, 1.8 - 0.05 * k), h = Math.max(1.2, 2.2 - 0.04 * k), z0 = 0;
+    const dist = Math.min(24, 16 + 0.4 * k), w = Math.max(0.95, 1.5 - 0.025 * k), h = Math.max(1.3, 2.1 - 0.035 * k), z0 = 0;
     const side = rnd() < 0.5 ? -1 : 1, gx = -side * (0.3 + rnd() * 1.2), yb = dist * 0.55, bw = Math.min(2.6, 1.4 + w * 0.6), bh = z0 + h + 0.8;
     // the panel: off to the side, before the monolith, angled so a straight bounce from the tee reaches the frame's middle
-    const py = dist * (0.36 + rnd() * 0.1), pz = 1.4 + z0 * 0.9, pw = Math.max(1.6, 3.2 - 0.07 * k), ph = Math.max(1.6, 2.8 - 0.05 * k);
+    const py = dist * (0.36 + rnd() * 0.1), pz = 1.4 + z0 * 0.9, pw = Math.max(1.8, 2.7 - 0.04 * k), ph = Math.max(1.7, 2.5 - 0.035 * k);
     let px = side * (4.2 + rnd() * 1.5 + Math.min(2, 0.1 * k));
     const clear = x => { const u = (yb - py) / (dist - py), xb = x + (gx - x) * u; return Math.abs(xb - gx * yb / dist) > bw + 0.9; };
     for (let i = 0; i < 40 && !clear(px); i++) px += side * 0.25;
@@ -328,7 +327,7 @@
       sport: "bank", k, dist, yards: Math.round(dist / 0.9144), gx, w, h, z0, block: { x: gx * yb / dist, y: yb, hw: bw, hd: 0.5, h: bh },
       panel: { x: px, y: py, z: pz, n: [nx / nl, ny / nl], w: pw, h: ph, slide: k >= 6 ? { amp: Math.min(1.2, 0.3 + 0.08 * (k - 6)), per: 4.5, ph: rnd() * 6.28 } : null },
       wind: k >= 5 ? (rnd() < 0.5 ? -1 : 1) * Math.min(12, 2 * (k - 4)) : 0,
-      move: k >= 9 ? { amp: Math.min(1.6, 0.4 + 0.12 * (k - 9)), per: 5, ph: rnd() * 6.28 } : null
+      move: k >= 9 ? { amp: Math.min(1.2, 0.3 + 0.06 * (k - 9)), per: 5.5, ph: rnd() * 6.28 } : null
     };
   }
   // the panel's center at time T (it slides along its own face from level 7)
@@ -354,7 +353,7 @@
           const nl = [g[0] / dist, g[1] / dist, g[2] / dist], N = [q.t[0] * nl[0] + q.n[0] * nl[2], q.t[1] * nl[0] + q.n[1] * nl[2], nl[1]];
           for (let j = 0; j < 3; j++) p[j] += N[j] * (R - dist);
           const dn = u[0] * N[0] + u[1] * N[1] + u[2] * N[2];
-          if (dn < 0) { for (let j = 0; j < 3; j++) u[j] -= (1 + BK.e) * dn * N[j]; spin *= 0.5; if (t - lastP > 0.08) { ev(t, "post", -dn / 12); lastP = t; o.banks++; if (!o.bank) o.bank = { t, p: p.slice() }; } }
+          if (dn < 0) { for (let j = 0; j < 3; j++) u[j] -= (1 + BK.e) * dn * N[j]; spin *= 0.5; if (t - lastP > 0.08) { ev(t, "glass", -dn / 12); lastP = t; o.banks++; if (!o.bank) o.bank = { t, p: p.slice() }; } }
         }
       }
       // the monolith

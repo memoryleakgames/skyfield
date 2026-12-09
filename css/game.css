@@ -41,6 +41,11 @@ h2 { font: 800 28px/1.1 Rubik, system-ui, sans-serif; margin: 0 0 6px; } h2 b { 
 .sports { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sport { min-height: 64px; font-size: 19px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .sport:last-child:nth-child(odd) { grid-column: span 2; }
+/* With a picture: the sport's own scene behind, the name on a glass strip along the bottom */
+.sport.pic { min-height: 0; background-size: 100% 64px; background-position: top center; background-repeat: no-repeat; justify-content: flex-start; padding: 64px 0 0; overflow: hidden; }
+.sport.pic .nm { display: block; width: 100%; padding: 6px 8px 7px; line-height: 1.15; }
+.sport.pic .best { display: block; width: 100%; padding: 0 8px 6px; margin-top: -4px; }
+.sport.pic .best:empty { display: none; }
 .sport .best { margin: 0; font-weight: 500; font-size: 13px; opacity: 0.7; } .sport .best:empty { display: none; }
 .big { min-height: 56px; font-size: 20px; }
 .best { font-weight: 500; font-size: 0.8em; margin-left: 6px; }
@@ -51,7 +56,7 @@ h2 { font: 800 28px/1.1 Rubik, system-ui, sans-serif; margin: 0 0 6px; } h2 b { 
   .screen { padding: 8px; }
   #menu .card { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px; padding: 12px 14px; align-items: center; }
   h1 { font-size: 28px; } .lede { font-size: 14px; margin-bottom: 0; } .how { display: none; }
-  .big { min-height: 48px; font-size: 18px; } .acts { gap: 8px; } .sports { gap: 8px; grid-template-columns: 1fr 1fr 1fr; } .sport { min-height: 52px; font-size: 16px; } .sport:last-child:nth-child(odd) { grid-column: auto; }
+  .big { min-height: 48px; font-size: 18px; } .acts { gap: 8px; } .sports { gap: 8px; grid-template-columns: 1fr 1fr 1fr; } .sport { min-height: 52px; font-size: 16px; } .sport:last-child:nth-child(odd) { grid-column: auto; } .sport.pic { background-size: 100% 30px; padding-top: 30px; } .sport.pic .nm { padding: 4px 6px 5px; }
   .card.small { padding: 12px 14px; } h2 { font-size: 22px; } .dry { margin: 2px 0 8px; }
   #lvl { font-size: 20px; } #what { font-size: 12px; } #hud .row { margin-top: 3px; }
   #tools { top: max(8px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 150px); }

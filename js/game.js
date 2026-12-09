@@ -10,7 +10,7 @@
   // One sport per run, chosen on the menu (owner, 9 Dec 2026); each keeps its own best
   const MODES = { soccer: { name: "Free kick", sports: ["soccer"] }, fg: { name: "Field goal", sports: ["fg"] }, chip: { name: "Chip shot", sports: ["chip"] }, hoop: { name: "Hoop", sports: ["hoop"] }, bank: { name: "Bank shot", sports: ["bank"] } };
   const S = { mode: "menu", run: null, L: null, sp: null, o: null, t: 0, T: 0, T0: 0, spot: { x: 0, y: 0.1 }, pull: null, msg: "", sub: "", tip: "", news: "", newsT: 0, best: store.get("best", {}) };
-  function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; startLevel(); show(null); }
+  function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; S.fade = null; startLevel(); settle(); show(null); fadeTo(() => {}, 0.9, true); }
   function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
   function rnd() { return Math.random(); }
   function startLevel() {
@@ -22,16 +22,21 @@
   function retry() { S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; $("after").hidden = true; }
   function finish() {
     const o = S.o, r = S.run, ok = S.sp.ok(o.result); S.mode = "result";
-    if (ok) { r.score += 1 + (o.bonus ? 1 : 0); S.msg = S.sp.hit; S.sub = o.bonus ? o.bonus + " +1" : ""; SND.play("cheer"); }
+    if (ok) { r.score += 1 + (o.bonus ? 1 : 0); S.msg = S.sp.hit; S.sub = o.bonus ? o.bonus + " +1" : ""; SND.play("cheer"); if (o.bonus) SND.play("bonus"); }
     else { r.left--; S.msg = EO.missLine(o); S.sub = r.left ? r.left === 1 ? "1 try left" : r.left + " tries left" : ""; SND.play("aww"); }
     // a miss just resets for another try; only a hit gets the replay bar (owner, 9 Dec 2026)
     hud(); $("next").textContent = "Next level"; $("after").hidden = true;
     store.set("shot", 1);
   }
   function next() {
-    SND.play("click"); const r = S.run, ok = S.sp.ok(S.o.result);
-    if (ok) { r.level++; startLevel(); } else if (r.left > 0) retry(); else over();
+    if (S.fade) return;
+    SND.play("click"); const r = S.run, ok = S.sp.ok(S.o.result); $("after").hidden = true;
+    if (ok) { SND.play("swap"); fadeTo(() => { r.level++; startLevel(); settle(); }, 0.9); } else if (r.left > 0) fadeTo(retry, 0.5); else over();
   }
+  // A short wash in the sport's mist color hides the swap; the new level opens with the camera already in place,
+  // drifting in a little (calm: no drift)
+  function fadeTo(go, dur, half) { S.fade = { t: half ? dur / 2 : 0, dur, go, done: !!half }; if (half) go(); }
+  function settle() { const g = want(EO.BALL.at(null, 0, startPos())); if (!g) return; const c = W.cam; c.yaw = g.yaw; c.pitch = g.pitch + (calm.matches ? 0 : 0.05); c.d = g.d * (calm.matches ? 1 : 1.12); c.t = g.t.slice(); }
   function over() {
     const r = S.run, was = S.best[r.kind] || 0, nb = r.score > was; if (nb) { S.best[r.kind] = r.score; store.set("best", S.best); }
     S.mode = "over"; $("after").hidden = true; SND.play("over"); $("oscore").textContent = r.score; $("olevel").textContent = MODES[r.kind].name + " · level " + r.level;
@@ -125,6 +130,7 @@
     if (e.button === 2 || e.button === 1) { lookId = e.pointerId; look.lx = x; look.ly = y; return; } // right or middle drag looks around
     if (ptrs.size === 2) { S.pull = null; spotId = null; lookId = null; const [a, b] = [...ptrs.values()]; two = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; return; }
     if (Math.hypot(x - look.x, y - look.y) < look.r + 8) { lookId = e.pointerId; look.lx = x; look.ly = y; return; }
+    if (S.fade) return;
     if (S.mode === "fly" && S.msg && S.o && !S.sp.ok(S.o.result)) { next(); return; } // tap to skip a miss
     if (S.mode === "result" || S.mode === "replay") return; // buttons below do the rest
     if (S.mode !== "ready") return;
@@ -274,6 +280,7 @@
   // ---------- The loop ----------
   function step(dt) {
     S.T += dt; S.newsT += dt;
+    if (S.fade) { const f = S.fade; f.t += dt; if (!f.done && f.t >= f.dur / 2) { f.done = true; f.go(); } if (f.t >= f.dur) S.fade = null; }
     if (S.mode === "fly" || (S.mode === "replay" && !S.paused)) {
       const o = S.o; S.t += dt * (S.mode === "replay" ? S.rate : 1);
       while (S.next < o.ev.length && o.ev[S.next].t <= S.t) { const e = o.ev[S.next++]; SND.play(e.what, e.v); }
@@ -293,6 +300,7 @@
       const g = W.V.ctx; g.setTransform(W.V.DPR, 0, 0, W.V.DPR, 0, 0);
       ART()[S.sp.id]({ L: S.L, o: S.o, t: S.t, T: S.mode === "ready" || S.mode === "result" ? S.T : S.T0 + S.t, sp: S.sp });
       controls(b);
+      if (S.fade) { const f = S.fade, a = 1 - Math.abs(2 * f.t / f.dur - 1); g.globalAlpha = Math.max(0, Math.min(1, a * 1.15)); g.fillStyle = (EO.REALM.PAL[S.sp.id] || EO.REALM.PAL.soccer).haze; g.fillRect(0, 0, W.V.W, W.V.H); g.globalAlpha = 1; }
     } else idle(dt);
     requestAnimationFrame(frame);
   }
@@ -304,6 +312,34 @@
   }
   function size() { W.resize(cv); }
   addEventListener("resize", size); size();
-  bests(); show("menu"); requestAnimationFrame(frame);
+  // Menu pictures: each sport's button shows a real frame of it, drawn once by the game's own renderer at the
+  // Standard camera (polish pass, 9 Dec 2026). Redrawn only if the buttons change size a lot.
+  let thumbW = 0, thumbH = 0;
+  function thumbs() {
+    const btn = document.querySelector("#menu .sport"); if (!btn) return; const bw = btn.clientWidth, ph = matchMedia("(max-height: 440px)").matches ? 30 : 64; if (!bw || (Math.abs(bw - thumbW) < 40 && ph === thumbH)) return; thumbW = bw; thumbH = ph;
+    const keepV = { W: W.V.W, H: W.V.H, DPR: W.V.DPR, ctx: W.V.ctx, E: W.V.E }, keepC = { t: W.cam.t.slice(), yaw: W.cam.yaw, pitch: W.cam.pitch, d: W.cam.d }, keepS = { sp: S.sp, L: S.L, mode: S.mode, o: S.o }, m = camMode;
+    const oc = document.createElement("canvas"), ctx = oc.getContext("2d");
+    try {
+      camMode = "standard"; S.mode = "ready"; S.o = null;
+      for (const b of document.querySelectorAll("#menu .sport")) {
+        const id = MODES[b.dataset.kind].sports[0], sp = SP[id], tw = Math.min(640, Math.max(160, b.clientWidth)), th = Math.round(tw * ph / Math.max(1, b.clientWidth)); oc.width = tw * 2; oc.height = th * 2; let seed = 11; const L = sp.layout(2, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+        S.sp = sp; S.L = L; W.V.W = tw; W.V.H = th; W.V.DPR = 2; W.V.ctx = ctx; ctx.setTransform(2, 0, 0, 2, 0, 0);
+        // the things that make each sport, framed to fill the picture from a slightly angled view
+        const G = sp.target(L, 2), x = G[0], Y = L.dist, pts = id === "soccer" ? [[x - L.w * 1.3, Y, 0], [x + L.w * 1.3, Y, L.h + 0.6], [x, Y - 5, 0]]
+          : id === "fg" ? [[x - L.w, Y, 0], [x + L.w, Y, sp.FG.top9]] : id === "chip" ? [[x - L.a, Y - L.a, L.h], [x + L.a, Y + L.a, L.h - 1.5]]
+          : id === "hoop" ? [[x - L.rr * 1.5, Y, L.z + 0.2], [x + L.rr * 1.5, Y, L.z], [x, Y, L.h + 0.2]]
+          : [[L.panel.x, L.panel.y, 0], [L.panel.x, L.panel.y, L.panel.z + L.panel.h / 2], [x - L.w, Y, 0], [x + L.w, Y, L.h], [L.block.x, L.block.y, L.block.h]];
+        const c = [0, 1, 2].map(k => pts.reduce((a, p) => a + p[k], 0) / pts.length), yaw = Math.atan2(c[0], c[1]) - 0.3;
+        W.V.W = tw; W.V.H = th; Object.assign(W.cam, { t: c, yaw, pitch: id === "hoop" ? 0.45 : id === "chip" ? 0.3 : 0.16 });
+        let lo = 2, hi = 120; for (let n = 0; n < 24; n++) { W.cam.d = (lo + hi) / 2; W.eye(); const fits = pts.every(p => { const q = W.project(p); return q && q.x > tw * 0.12 && q.x < tw * 0.88 && q.y > th * 0.12 && q.y < th * 0.9; }); if (fits) hi = W.cam.d; else lo = W.cam.d; }
+        W.cam.d = hi; W.eye();
+        ART()[id]({ L, o: null, t: 0, T: 2, sp });
+        b.style.backgroundImage = "url(" + oc.toDataURL("image/jpeg", 0.82) + ")"; b.classList.add("pic");
+      }
+    } catch (e) { /* the buttons work without pictures */ }
+    camMode = m; Object.assign(W.V, keepV); Object.assign(W.cam, keepC); Object.assign(S, keepS); hoopC = null;
+  }
+  addEventListener("resize", () => { if (S.mode === "menu") thumbs(); });
+  bests(); show("menu"); thumbs(); requestAnimationFrame(frame);
   EO.GAME = { S, newRun, next, shoot: r => shoot(r), want, get cam() { return camMode; } }; // for testing in the console
 })();
