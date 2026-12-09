@@ -84,7 +84,7 @@
   function setSpot(x, y) { let sx = (x - pad.x) / (pad.r * 0.86), sy = (y - pad.y) / (pad.r * 0.86); const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } if (Math.abs(sx) < 0.07) sx = 0; S.spot = { x: sx, y: sy }; }
   function spotText(s) { const a = s.x < -0.15 ? "curls right" : s.x > 0.15 ? "curls left" : "", b = s.y > 0.35 ? "high" : s.y < -0.3 ? "low" : ""; return !a && !b ? "Straight" : (b ? b[0].toUpperCase() + b.slice(1) + (a ? ", " + a : "") : a[0].toUpperCase() + a.slice(1)); }
   function shoot(r) {
-    S.T0 = S.T; S.o = S.sp.simulate(S.L, { p: r.p, over: r.over, angle: r.angle, sx: S.spot.x, sy: S.spot.y, wild: (Math.random() - 0.5) * 2 }, S.T0); S.t = 0; S.next = 0; S.mode = "fly"; S.tip = ""; S.newsT = 99;
+    S.paused = false; S.T0 = S.T; S.o = S.sp.simulate(S.L, { p: r.p, over: r.over, angle: r.angle, sx: S.spot.x, sy: S.spot.y, wild: (Math.random() - 0.5) * 2 }, S.T0); S.t = 0; S.next = 0; S.mode = "fly"; S.tip = ""; S.newsT = 99;
   }
   cv.addEventListener("pointerdown", e => {
     SND.unlock(); $("cams").hidden = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); const x = e.clientX, y = e.clientY;
@@ -92,7 +92,7 @@
     if (e.button === 2 || e.button === 1) { lookId = e.pointerId; look.lx = x; look.ly = y; return; } // right or middle drag looks around
     if (ptrs.size === 2) { S.pull = null; spotId = null; lookId = null; const [a, b] = [...ptrs.values()]; two = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; return; }
     if (Math.hypot(x - look.x, y - look.y) < look.r + 8) { lookId = e.pointerId; look.lx = x; look.ly = y; return; }
-    if (S.mode === "result") { if (y < H() - 90) next(); return; }
+    if (S.mode === "result" || S.mode === "replay") return; // buttons below do the rest
     if (S.mode !== "ready") return;
     if (Math.hypot(x - pad.x, y - pad.y) < pad.r + 10) { spotId = e.pointerId; setSpot(x, y); return; }
     S.pull = { id: e.pointerId, x0: x, y0: y, x, y, full: clamp(Math.min(W.V.W, W.V.H) * 0.4, 100, 160) }; S.newsT = Math.max(S.newsT, 3);
@@ -121,8 +121,10 @@
     if (k === "ArrowLeft") orbit(-12, 0); else if (k === "ArrowRight") orbit(12, 0); else if (k === "ArrowUp") orbit(0, -10); else if (k === "ArrowDown") orbit(0, 10);
     else if (k === "+" || k === "=") zoom(0.92); else if (k === "-") zoom(1.08);
     else if (k === "c" || k === "C") { const i = CAMS.findIndex(c => c[0] === camMode); camMode = CAMS[(i + 1) % CAMS.length][0]; store.set("cam", camMode); camLabel(); placeManual(); }
-    else if ((k === "Enter" || k === " ") && S.mode === "result") { e.preventDefault(); next(); }
-    else if ((k === "r" || k === "R") && S.mode === "result") replay();
+    else if ((k === "Enter") && (S.mode === "result" || S.mode === "replay")) { e.preventDefault(); next(); }
+    else if ((k === "r" || k === "R" || k === " ") && (S.mode === "result" || S.mode === "replay")) { e.preventDefault(); replay(); }
+    else if ((k === "," || k === ".") && (S.mode === "result" || S.mode === "replay")) scrubTo(clamp(S.t / S.o.end + (k === "," ? -1 : 1) / 60 / S.o.end, 0, 1));
+    else if ((k === "s" || k === "S") && (S.mode === "result" || S.mode === "replay")) $("slow").click();
     else if (k === "Escape") pause();
   });
 
@@ -131,7 +133,13 @@
   function pause() { if (!S.run || S.mode === "menu" || S.mode === "over") return; S.was = S.mode; S.mode = "pause"; S.pull = null; show("pause"); }
   function menu() { S.mode = "menu"; S.run = null; SND.setWind(0); bests(); show("menu"); }
   function bests() { for (const k of Object.keys(MODES)) { const e = $("best-" + k); if (e) e.textContent = S.best[k] ? "Best " + S.best[k] : ""; } }
-  function replay() { if (S.mode !== "result") return; SND.play("click"); S.mode = "replay"; S.t = 0; S.next = 0; $("after").hidden = true; }
+  // Replays: play, pause, scrub and slow motion. The camera stays free the whole time.
+  function replay() { if (!S.o || (S.mode !== "result" && S.mode !== "replay")) return; SND.play("click"); if (S.mode === "replay" && !S.paused) { S.paused = true; scrubLook(); return; } if (S.t >= S.o.end - 0.02) { S.t = 0; S.next = 0; } else S.next = S.o.ev.findIndex(e => e.t > S.t) < 0 ? S.o.ev.length : S.o.ev.findIndex(e => e.t > S.t); S.mode = "replay"; S.paused = false; scrubLook(); }
+  function scrubTo(u) { if (!S.o) return; S.mode = "replay"; S.paused = true; S.t = u * S.o.end; scrubLook(); }
+  function scrubLook() { const p = $("playb"), on = S.mode === "replay" && !S.paused; p.textContent = on ? "Pause" : S.mode === "replay" ? "Play" : "Replay"; p.setAttribute("aria-label", on ? "Pause the replay" : "Play the replay"); $("slow").setAttribute("aria-pressed", S.rate < 1); }
+  S.rate = 1; S.paused = false;
+  $("time").addEventListener("input", e => scrubTo(e.target.value / 1000));
+  $("slow").onclick = () => { S.rate = S.rate < 1 ? 1 : 0.25; SND.play("click"); scrubLook(); };
   $("play").onclick = () => { SND.unlock(); SND.play("click"); newRun("mix"); };
   $("w-soccer").onclick = () => { SND.unlock(); SND.play("click"); newRun("soccer"); };
   $("w-fg").onclick = () => { SND.unlock(); SND.play("click"); newRun("fg"); };
@@ -139,7 +147,7 @@
   $("tomenu").onclick = menu; $("quit").onclick = menu;
   $("resume").onclick = () => { S.mode = S.was || "ready"; show(null); };
   $("pauseb").onclick = e => { e.stopPropagation(); pause(); };
-  $("next").onclick = next; $("watch").onclick = replay;
+  $("next").onclick = next; $("playb").onclick = replay;
   function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
   $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
 
@@ -179,20 +187,21 @@
       const big = S.sp.ok(S.o.result), my = small ? h * 0.3 : w < 560 ? top + 14 : Math.max(top + 40, h * 0.2); text(S.msg, w / 2, my, big ? Math.min(small ? 38 : 60, w / (S.msg.length * 0.62)) : Math.min(small ? 18 : 26, (w - 24) / (S.msg.length * 0.55)), big ? "#ffc845" : "#fff");
       if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46), small ? 14 : 18);
     }
-    if (S.mode === "replay") text("Replay. Drag the Look pad to move around.", w / 2, small ? 22 : top - 10, small ? 13 : 16);
+    if (S.mode === "replay") text(S.paused ? "Replay paused. Drag the bar, or the Look pad to move around." : S.rate < 1 ? "Slow motion" : "Replay", w / 2, small ? 22 : top - 10, small ? 13 : 16);
     void b;
   }
 
   // ---------- The loop ----------
   function step(dt) {
     S.T += dt; S.newsT += dt;
-    if (S.mode === "fly" || S.mode === "replay") {
-      const o = S.o; S.t += dt;
+    if (S.mode === "fly" || (S.mode === "replay" && !S.paused)) {
+      const o = S.o; S.t += dt * (S.mode === "replay" ? S.rate : 1);
       while (S.next < o.ev.length && o.ev[S.next].t <= S.t) { const e = o.ev[S.next++]; SND.play(e.what, e.v); }
       if (S.mode === "fly" && S.t >= o.when && !S.msg) { S.msg = " "; finish(); S.mode = "fly"; $("after").hidden = true; }
-      if (S.t >= o.end + 0.4) { if (S.mode === "replay") { S.t = o.end; } S.mode = "result"; $("after").hidden = false; }
+      if (S.mode === "replay" && S.t >= o.end) { S.t = o.end; S.paused = true; scrubLook(); }
+      else if (S.mode === "fly" && S.t >= o.end + 0.4) { S.mode = "result"; S.t = o.end; $("after").hidden = false; scrubLook(); }
     }
-    if (S.mode === "result" && S.o) S.t = Math.min(S.t + dt, S.o.end);
+    if (S.o && (S.mode === "result" || S.mode === "replay") && document.activeElement !== $("time")) $("time").value = Math.round(1000 * S.t / S.o.end);
   }
   let then = 0;
   function frame(now) {

@@ -29,7 +29,10 @@
   <button id="pauseb" type="button">Pause</button>
   <div id="cams" hidden></div>
 </div>
-<div id="after" hidden><button id="watch" type="button">Watch again</button><button id="next" type="button" class="go">Next level</button></div>
+<div id="after" hidden>
+  <div id="scrub"><button id="playb" type="button">Replay</button><input id="time" type="range" min="0" max="1000" value="1000" aria-label="Replay position"><button id="slow" type="button" aria-pressed="false">Slow-mo</button></div>
+  <button id="next" type="button" class="go">Next level</button>
+</div>
 
 <section id="menu" class="screen">
   <div class="card">

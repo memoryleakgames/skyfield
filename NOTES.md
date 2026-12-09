@@ -38,7 +38,11 @@ Dad Sports' (`power()`, `read()`, `setSpot()` in `js/game.js`).
 
 Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,
 arrow keys and +/-. Touching any of them switches to Manual, which is remembered relative to the target line.
-`C` cycles cameras; after a shot `R` replays it and Enter goes on.
+`C` cycles cameras; Enter goes on to the next level.
+
+Replays (owner asked 9 Dec 2026 for scrubbing): after every shot a bar appears with Replay/Play/Pause, a scrub
+slider and Slow-mo (quarter speed). Dragging the slider pauses at that moment; the camera stays free throughout.
+Keys: Space or R play/pause, `,` and `.` step a frame, S toggles slow motion.
 
 ## Code
 Plain classic scripts, one namespace `EO`. No build step.
