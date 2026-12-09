@@ -78,10 +78,10 @@
   camLabel();
 
   // ---------- Input: pull back and let go, from any camera ----------
-  const pad = { x: 0, y: 0, r: 50 }, look = { x: 0, y: 0, r: 40 }, DEAD = 12, ptrs = new Map(); let spotId = null, lookId = null, two = null, spotDrag = null;
-  // On touch screens a finger hides the small contact pad, so touching it opens a big copy above it (the loupe) and
-  // the dot moves with the finger's movement, slowed to the loupe's scale, instead of jumping under the fingertip
-  const loupe = { x: 0, y: 0, r: 100 };
+  const pad = { x: 0, y: 0, r: 50 }, look = { x: 0, y: 0, r: 40 }, DEAD = 12, ptrs = new Map(); let spotId = null, lookId = null, two = null, spotOn = null;
+  // On touch screens a finger hides the small contact pad, so tapping it opens a big copy (the loupe). Tap or drag
+  // anywhere on the loupe to place the dot; tap off it, or the small pad again, to close it (owner, 9 Dec 2026).
+  const loupe = { x: 0, y: 0, r: 100, open: false };
   const power = r => { r = Math.max(0, r); return r < 0.7 ? r / 0.7 * 0.9 : Math.min(1, 0.9 + (r - 0.7) / 3); };
   function startPos() { return S.sp.id === "fg" ? [0, 0, S.sp.FG.start] : [0, 0, S.sp.R]; }
   // The pull always means the same thing, whatever the camera: it's read as if you were on the Standard camera,
@@ -93,10 +93,7 @@
   }
   function read(q) { const dx = q.x - q.x0, dy = q.y - q.y0, d = Math.hypot(dx, dy), raw = (d - DEAD) / (q.full - DEAD), ok = d > DEAD; const angle = ok ? aimStd(-dx, -dy) : null; return { ok: ok && angle !== null, raw, over: raw > 1.05, p: power(raw), angle }; }
   function setSpot(x, y) { let sx = (x - pad.x) / (pad.r * 0.86), sy = (y - pad.y) / (pad.r * 0.86); const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } if (Math.abs(sx) < 0.07) sx = 0; S.spot = { x: sx, y: sy }; }
-  function spotNudge(x, y) {
-    const d = spotDrag, k = loupe.r * 0.86; let sx = d.s.x + (x - d.x) / k, sy = d.s.y + (y - d.y) / k; const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; }
-    S.spot = { x: Math.abs(sx) < 0.05 ? 0 : sx, y: Math.abs(sy) < 0.05 ? 0 : sy };
-  }
+  function spotAt(c, x, y) { let sx = (x - c.x) / (c.r * 0.86), sy = (y - c.y) / (c.r * 0.86); const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } S.spot = { x: Math.abs(sx) < 0.05 ? 0 : sx, y: Math.abs(sy) < 0.05 ? 0 : sy }; }
   function spotText(s) { const a = s.x < -0.15 ? "curls right" : s.x > 0.15 ? "curls left" : "", b = s.y > 0.35 ? "high" : s.y < -0.3 ? "low" : ""; return !a && !b ? "Straight" : (b ? b[0].toUpperCase() + b.slice(1) + (a ? ", " + a : "") : a[0].toUpperCase() + a.slice(1)); }
   function shoot(r) {
     S.paused = false; S.T0 = S.T; S.o = S.sp.simulate(S.L, { p: r.p, over: r.over, angle: r.angle, sx: S.spot.x, sy: S.spot.y, wild: (Math.random() - 0.5) * 2 }, S.T0); S.t = 0; S.next = 0; S.mode = "fly"; S.tip = ""; S.newsT = 99;
@@ -110,19 +107,23 @@
     if (S.mode === "fly" && S.msg && S.o && !S.sp.ok(S.o.result)) { next(); return; } // tap to skip a miss
     if (S.mode === "result" || S.mode === "replay") return; // buttons below do the rest
     if (S.mode !== "ready") return;
-    if (Math.hypot(x - pad.x, y - pad.y) < pad.r + 10) { spotId = e.pointerId; spotDrag = { x, y, s: { x: S.spot.x, y: S.spot.y }, touch: e.pointerType !== "mouse" }; if (!spotDrag.touch) setSpot(x, y); return; }
+    if (loupe.open) {
+      if (Math.hypot(x - loupe.x, y - loupe.y) < loupe.r + 12) { spotId = e.pointerId; spotOn = loupe; spotAt(loupe, x, y); return; }
+      loupe.open = false; return; // a tap anywhere else (the small pad included) just closes it
+    }
+    if (Math.hypot(x - pad.x, y - pad.y) < pad.r + 10) { if (e.pointerType !== "mouse") { loupe.open = true; return; } spotId = e.pointerId; spotOn = null; setSpot(x, y); return; }
     S.pull = { id: e.pointerId, x0: x, y0: y, x, y, full: clamp(Math.min(W.V.W, W.V.H) * 0.4, 100, 160) }; S.newsT = Math.max(S.newsT, 3);
   });
   cv.addEventListener("pointermove", e => {
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (two && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; orbit(m.x - two.x, m.y - two.y); if (two.d > 20 && m.d > 20) zoom(two.d / m.d); two = m; return; }
     if (e.pointerId === lookId) { orbit(e.clientX - look.lx, e.clientY - look.ly); look.lx = e.clientX; look.ly = e.clientY; return; }
-    if (e.pointerId === spotId) { if (spotDrag && spotDrag.touch) spotNudge(e.clientX, e.clientY); else setSpot(e.clientX, e.clientY); return; }
+    if (e.pointerId === spotId) { if (spotOn) spotAt(spotOn, e.clientX, e.clientY); else setSpot(e.clientX, e.clientY); return; }
     if (S.pull && e.pointerId === S.pull.id) { S.pull.x = e.clientX; S.pull.y = e.clientY; }
   });
   function up(e) {
     ptrs.delete(e.pointerId); if (ptrs.size < 2) two = null;
-    if (e.pointerId === lookId) { lookId = null; return; } if (e.pointerId === spotId) { spotId = null; spotDrag = null; return; }
+    if (e.pointerId === lookId) { lookId = null; return; } if (e.pointerId === spotId) { spotId = null; spotOn = null; return; }
     if (!S.pull || e.pointerId !== S.pull.id) return; S.pull.x = e.clientX; S.pull.y = e.clientY; const r = read(S.pull); S.pull = null;
     if (e.type === "pointerup" && r.ok && r.raw > 0.02) shoot(r);
   }
@@ -227,7 +228,7 @@
       g.fillStyle = "rgba(255,231,163,0.9)"; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
       g.fillStyle = ui.dot; g.strokeStyle = ui.dotEdge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
-      if (spotDrag && spotDrag.touch) drawLoupe(g, w, h, ui);
+      if (loupe.open) drawLoupe(g, w, h, ui);
       else text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
     }
     if (S.pull) {
