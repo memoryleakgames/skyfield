@@ -93,8 +93,8 @@ in the air with shadows on the grass, so curl and height read from any angle.
 Path cheat (pause screen, saved as `endless-overtime-cheat`): draws the ball's whole path while you aim, through
 the wall, keeper and posts, gold if it goes in. Full points anyway, as in Cheat Day. A HUD tag shows it's on.
 Contact pad on touch screens (owner, 9 Dec 2026: a finger hides the small pad, and dragging from the corner couldn't
-reach the loupe's right side): tap the pad to open a big copy (the loupe) above it, or beside it on short sideways
-screens. Tap or drag anywhere on the loupe to place the dot directly; tap off it (or the pad again) to close it,
+reach the loupe's right side): tap the pad to open a big copy (the loupe) in the middle of the screen (low on short
+sideways screens, with the reading beside it). Tap or drag anywhere on the loupe to place the dot directly; tap off it (or the pad again) to close it,
 and that tap doesn't start a shot. A mouse still clicks straight onto the small pad.
 Power, the contact pad (curl and height) and "Too much" are Dad Sports' (`power()`, `read()`, `setSpot()`).
 

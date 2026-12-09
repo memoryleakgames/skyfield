@@ -199,11 +199,12 @@
   // the realm's text: no outlines, a soft shadow
   function soft(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "600 " + Math.round(size * 0.92) + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(20,16,40,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 1; g.fillStyle = col === "#ffc845" ? "#FFF1C9" : col || "#fff"; g.fillText(s, x, y); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; }
   const UI = () => ({ pad: "rgba(250,247,240,0.82)", edge: "rgba(43,37,64,0.28)", lw: 1.5, ink: "#2B2540", dot: "#FF8E78", dotEdge: "rgba(43,37,64,0.5)", out: "rgba(20,16,40,0.35)" });
-  // The loupe: a big contact pad above the small one (or beside it when the screen is short), with the reading
+  // The loupe: a big contact pad in the middle of the screen, with the reading
   function drawLoupe(g, w, h, ui) {
-    let r = Math.min(110, w * 0.3), x, y, side = false;
-    if (pad.y - pad.r - 28 - 2 * r >= 60) { x = Math.min(w - r - 10, pad.x - r * 0.35); y = pad.y - pad.r - 28 - r; }
-    else { side = true; r = Math.min(r, (h - 66) / 2); x = pad.x - pad.r - 22 - r; y = h - r - 8; } // short screens: beside the pad, clear of the top buttons
+    // centered on screen (owner, 9 Dec 2026); on short screens it sits low, clear of the top buttons
+    let r = Math.min(130, w * 0.36, (h - 66) / 2), x = w / 2, y = Math.max(h / 2, r + 58), side = false;
+    if (y + r > h - 8) y = h - r - 8;
+    if (y - r - 28 < 50) side = true; // no room above for the reading: put it beside
     loupe.x = x; loupe.y = y; loupe.r = r;
     g.save(); g.shadowColor = "rgba(20,16,40,0.35)"; g.shadowBlur = 18; g.fillStyle = "rgba(255,231,163,0.97)"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
     g.strokeStyle = ui.edge; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
@@ -243,7 +244,7 @@
       }
     }
     const top = small ? 70 : w < 560 ? 150 : 104;
-    if (S.mode === "ready" && (S.tip || S.newsT < 6) && !S.pull) { const s = S.tip || S.news; if (s) text(s, w / 2, small ? h * 0.34 : top + 10, Math.min(small ? 15 : 19, (w - 24) / (s.length * 0.56))); }
+    if (S.mode === "ready" && (S.tip || S.newsT < 6) && !S.pull && !loupe.open) { const s = S.tip || S.news; if (s) text(s, w / 2, small ? h * 0.34 : top + 10, Math.min(small ? 15 : 19, (w - 24) / (s.length * 0.56))); }
     if ((S.mode === "result" || (S.mode === "fly" && S.t > S.o.when)) && S.msg) {
       const big = S.sp.ok(S.o.result), my = small ? h * 0.3 : w < 560 ? top + 14 : Math.max(top + 40, h * 0.2); text(S.msg, w / 2, my, big ? Math.min(small ? 38 : 60, w / (S.msg.length * 0.62)) : Math.min(small ? 18 : 26, (w - 24) / (S.msg.length * 0.55)), big ? "#ffc845" : "#fff");
       if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46), small ? 14 : 18);
