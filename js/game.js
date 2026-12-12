@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const W = EO.W, SP = EO.SPORTS, SND = EO.SND, $ = id => document.getElementById(id), clamp = W.clamp;
-  const cv = $("c"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const cv = $("c"), calm = { get matches() { return ML.input.settings.reducedMotion(); } };
   // saved as skyfield-*; reads the old endless-overtime-* keys once so play-test bests carry over
   const store = { get(k, d) { try { let v = localStorage.getItem("skyfield-" + k); if (v === null) v = localStorage.getItem("endless-overtime-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("skyfield-" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
@@ -14,10 +14,12 @@
   function newRun(kind) { S.run = { kind, level: 1, score: 0, left: 3, made: {} }; S.fade = null; startLevel(); settle(); show(null); fadeTo(() => {}, 0.9, true); }
   function levelOf(run, n) { const list = MODES[run.kind].sports, id = list[(n - 1) % list.length]; return { id, k: Math.floor((n - 1) / list.length) }; }
   function rnd() { return Math.random(); }
+  // The first-shot tip, for whatever they're holding
+  function howTo() { const d = input.device(); return d === "keyboard" ? "Arrow keys aim, " + input.label("confirm").split(" / ")[0] + " shoots" : d === "pad" ? "Left stick aims, " + input.label("confirm") + " shoots" : "Pull back and release"; }
   function startLevel() {
     const r = S.run, { id, k } = levelOf(r, r.level), sp = SP[id], prev = r.made[id];
     S.sp = sp; S.L = sp.layout(k, rnd); r.made[id] = S.L; S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; S.spot = { x: 0, y: id === "fg" ? 0.15 : id === "chip" || id === "hoop" ? 0.4 : 0.1 };
-    S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "Pull back and release" : "";
+    S.news = sp.news(S.L, prev && prev.k === k - 1 ? prev : null); S.newsT = 0; S.tip = r.level === 1 && !store.get("shot", 0) ? "how" : ""; aim.reset();
     $("after").hidden = true; hud(); SND.setWind(S.L.wind); placeManual();
   }
   function retry() { S.o = null; S.t = 0; S.mode = "ready"; S.msg = S.sub = ""; $("after").hidden = true; }
@@ -162,20 +164,85 @@
   for (const n of ["touchstart", "touchmove"]) document.addEventListener(n, e => { if (e.cancelable && e.target === cv) e.preventDefault(); }, { passive: false });
   for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, e => e.preventDefault(), { passive: false });
   document.addEventListener("keydown", e => {
-    if (S.mode === "menu" || S.mode === "over" || S.mode === "pause") return; const k = e.key;
-    if (k === "ArrowLeft") orbit(-12, 0); else if (k === "ArrowRight") orbit(12, 0); else if (k === "ArrowUp") orbit(0, -10); else if (k === "ArrowDown") orbit(0, 10);
-    else if (k === "+" || k === "=") zoom(0.92); else if (k === "-") zoom(1.08);
-    else if (k === "c" || k === "C") { const i = CAMS.findIndex(c => c[0] === camMode); camMode = CAMS[(i + 1) % CAMS.length][0]; store.set("cam", camMode); camLabel(); placeManual(); }
-    else if ((k === "Enter") && (S.mode === "result" || S.mode === "replay")) { e.preventDefault(); next(); }
-    else if ((k === "r" || k === "R" || k === " ") && (S.mode === "result" || S.mode === "replay")) { e.preventDefault(); replay(); }
+    if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key, el = document.activeElement;
+    if (/^Arrow/.test(k) && el !== $("time") || k === " " && !onButton()) e.preventDefault(); // the rest of the keys are actions in js/input.js
+    if (k === "+" || k === "=") zoom(0.92); else if (k === "-") zoom(1.08); else if (k === "PageUp") orbit(0, 10); else if (k === "PageDown") orbit(0, -10);
     else if ((k === "," || k === ".") && (S.mode === "result" || S.mode === "replay")) scrubTo(clamp(S.t / S.o.end + (k === "," ? -1 : 1) / 60 / S.o.end, 0, 1));
-    else if ((k === "s" || k === "S") && (S.mode === "result" || S.mode === "replay")) $("slow").click();
-    else if (k === "Escape") pause();
+  });
+  // A button that was clicked lets go of the keyboard, so Enter and Space go back to playing; one reached with Tab keeps it
+  for (const id of ["tools", "after"]) $(id).addEventListener("click", e => { if (e.detail && document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+
+  // ---------- Keyboard, controllers, How to play and Settings (studio standard: js/input.js, js/menus.js, js/aim.js) ----------
+  const fit = { z: 1, edge: 0 }; // text and pads on the canvas grow with the text size setting; edge is the TV margin
+  function playing() { return !!S.run && !menus.top() && S.mode !== "menu" && S.mode !== "over" && S.mode !== "pause"; }
+  function onButton() { const el = document.activeElement; return !!el && /^(BUTTON|A|INPUT)$/.test(el.tagName); }
+  function nextCam() { const i = CAMS.findIndex(c => c[0] === camMode); camMode = CAMS[(i + 1) % CAMS.length][0]; store.set("cam", camMode); camLabel(); placeManual(); SND.play("click"); }
+  const input = ML.input.create({
+    actions: {
+      aim: { keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyS", "KeyA", "KeyD"], pad: [12, 13, 14, 15], label: "Aim, and set the power", touch: "Pull back anywhere" },
+      confirm: { keys: ["Enter", "Space"], pad: [0], label: "Shoot, skip a miss, next level", touch: "Let go" },
+      dot: { keys: ["ShiftLeft", "ShiftRight"], pad: [2], label: "Hold and aim to set curl and height (or use the right stick)", touch: "Tap the ball pad" },
+      back: { keys: ["Escape", "Backspace"], pad: [1], label: "Cancel the shot" },
+      camera: { keys: ["KeyC"], pad: [3], label: "Next camera", touch: "Camera" },
+      turnL: { keys: ["KeyQ"], pad: [4], label: "Turn the camera left", touch: "Drag Look" },
+      turnR: { keys: ["KeyE"], pad: [5], label: "Turn the camera right", touch: "Drag Look" },
+      near: { keys: ["Equal", "NumpadAdd"], pad: [7], label: "Zoom in", touch: "Pinch" },
+      far: { keys: ["Minus", "NumpadSubtract"], pad: [6], label: "Zoom out", touch: "Pinch" },
+      again: { keys: ["KeyR"], pad: [2], label: "After a hit: replay. Left and right scrub, down is slow motion", touch: "Replay" },
+      pause: { keys: ["Escape", "KeyP"], pad: [9], label: "Pause", touch: "Pause" },
+      help: { keys: ["KeyH", "Slash"], pad: [8], label: "How to play" },
+      mute: { keys: ["KeyM"], pad: [], label: "Sound on or off", touch: "Sound" }
+    },
+    onPause: pause,
+    onPauseKey() { if (menus.top()) return; if (S.mode === "pause") resume(); else if (playing() && !(input.device() === "keyboard" && aim.cancel())) pause(); } // Esc puts an aimed shot away first
+  });
+  const aim = ML.pullAim({
+    input, dead: DEAD, most: 1.4,
+    ready: () => S.mode === "ready" && !S.fade, get: () => S.pull, set: q => { S.pull = q; if (q) { S.newsT = Math.max(S.newsT, 3); loupe.open = false; $("cams").hidden = true; } },
+    start() { const w = W.V.W, h = W.V.H, full = Math.min(clamp(Math.min(w, h) * 0.4, 100, 160) * Math.min(1.4, fit.z), (h - 60) / 1.4); return { x0: Math.max(w * 0.3, full * 0.7), y0: h - full * 1.14 - 14 - fit.edge, full }; },
+    spot: () => S.spot, setSpot: (x, y) => { S.spot = { x, y }; },
+    shoot(q) { const r = read(q); if (r.ok) { SND.unlock(); shoot(r); input.rumble(undefined, 90, 0.3 + 0.5 * r.p); } }
+  });
+  let slowHeld = false, frameT = 0, booted = false;
+  const menus = ML.menus({
+    input,
+    screen: () => S.mode === "menu" ? $("menu") : S.mode === "over" ? $("over") : S.mode === "pause" ? $("pause") : null,
+    help: "<p>Pick a sport and put the ball through the glowing frame. Every level is a little harder, and three misses end the run.</p><ul>" +
+      "<li>Pull back and let go to shoot. Pull farther for more power, but past 100% is too much.</li>" +
+      "<li>The dots show the start of the shot, with the wind and the curl in it.</li>" +
+      "<li>The dot on the ball pad sets curl and height: low on the ball goes high, off to one side curls.</li>" +
+      "<li>Pulling straight down always shoots at the target, wherever the camera is.</li></ul>",
+    table: ["aim", "confirm", "dot", "back", "camera", "turnL", "turnR", "near", "far", "again", "pause", "help", "mute"],
+    rows: ["sound", "volume", "text", "motion", "swap", "rumble"],
+    oldMute: "skyfield-mute",
+    beforeOpen() { if (playing()) pause(); },
+    apply(s, zoom) {
+      SND.setVolume(s.volume); SND.mute(!s.sound); if (s.sound && S.L && S.mode !== "menu") SND.setWind(S.L.wind);
+      $("mute").setAttribute("aria-pressed", !s.sound); $("mute").textContent = s.sound ? "Sound on" : "Sound off";
+      fit.z = zoom; fit.edge = s.text === "tv" && Math.min(innerWidth, innerHeight) >= 600 ? Math.min(innerWidth, innerHeight) * 0.05 : 0; if (!booted) return; thumbW = 0; if (S.mode === "menu") thumbs(); else aim.refit();
+    },
+    frame(io) {
+      const now = performance.now(), dt = Math.min(0.05, (now - frameT) / 1000); frameT = now; if (!playing()) return;
+      const done = S.mode === "result" || S.mode === "replay", go = input.pressed("confirm") && !(input.device() === "keyboard" && onButton());
+      if (input.device() === "pad") SND.unlock();
+      const turn = (input.down("turnR") ? 1 : 0) - (input.down("turnL") ? 1 : 0); if (turn) orbit(turn * 260 * dt, 0);
+      if (io.held("near")) zoom(1 - dt); else if (io.held("far")) zoom(1 + dt);
+      if (input.pressed("camera")) nextCam();
+      if (S.mode === "ready") { aim.update(dt); if (input.pressed("back")) aim.cancel(); else if (go) aim.fire(); return; }
+      if (S.mode === "fly") { if (go && S.msg && S.o && !S.sp.ok(S.o.result)) next(); return; }
+      if (!done || S.fade) return;
+      if (go) { next(); return; }
+      if (input.pressed("again")) { replay(); return; }
+      if (document.activeElement === $("time") && input.device() === "keyboard") return;
+      const m = input.move(); if (Math.abs(m.x) > 0.4) scrubTo(clamp((S.t + m.x * dt * 0.8) / S.o.end, 0, 1));
+      const down = m.y > 0.6; if (down && !slowHeld) $("slow").click(); slowHeld = down;
+    }
   });
 
   // ---------- Screens ----------
-  function show(id) { for (const s of ["menu", "over", "pause"]) $(s).hidden = s !== id; $("hud").hidden = $("tools").hidden = !!id && id !== "pause"; if (id) { const b = $(id).querySelector("button"); if (b) b.focus({ preventScroll: true }); } }
-  function pause() { if (!S.run || S.mode === "menu" || S.mode === "over") return; S.was = S.mode; S.mode = "pause"; S.pull = null; show("pause"); }
+  function show(id) { for (const s of ["menu", "over", "pause"]) $(s).hidden = s !== id; $("hud").hidden = $("tools").hidden = !!id && id !== "pause"; if (id) { const b = $(id).querySelector("[data-ml-default]") || $(id).querySelector("button"); if (b) b.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur(); }
+  function resume() { if (S.mode !== "pause") return; S.mode = S.was || "ready"; show(null); }
+  function pause() { if (!S.run || S.mode === "menu" || S.mode === "over" || S.mode === "pause") return; $("cams").hidden = true; S.was = S.mode; S.mode = "pause"; S.pull = null; show("pause"); }
   function menu() { S.mode = "menu"; S.run = null; SND.setWind(0); bests(); show("menu"); }
   function bests() { for (const k of Object.keys(MODES)) { const e = $("best-" + k); if (e) e.textContent = S.best[k] ? "Best " + S.best[k] : ""; } }
   // Replays: play, pause, scrub and slow motion. The camera stays free the whole time.
@@ -188,11 +255,10 @@
   for (const b of document.querySelectorAll("#menu .sport")) b.onclick = () => { SND.unlock(); SND.play("click"); newRun(b.dataset.kind); };
   $("again").onclick = () => { SND.play("click"); newRun(S.run.kind); };
   $("tomenu").onclick = menu; $("quit").onclick = menu;
-  $("resume").onclick = () => { S.mode = S.was || "ready"; show(null); };
+  $("resume").onclick = resume;
   $("pauseb").onclick = e => { e.stopPropagation(); pause(); };
   $("next").onclick = next; $("playb").onclick = replay;
-  function muteLook() { $("mute").setAttribute("aria-pressed", SND.muted); $("mute").textContent = SND.muted ? "Sound off" : "Sound on"; }
-  $("mute").onclick = e => { e.stopPropagation(); SND.mute(!SND.muted); muteLook(); if (!SND.muted && S.L) SND.setWind(S.L.wind); }; muteLook();
+  $("mute").onclick = () => menus.mute();
 
   // The look: the realm (floating island, blocks, glowing frames). The poster look was retired on 9 Dec 2026.
   const ART = () => EO.REALM;
@@ -222,12 +288,12 @@
   const H = () => W.V.H;
   function text(s, x, y, size, col, align) { return soft(s, x, y, size, col, align); }
   // the realm's text: no outlines, a soft shadow
-  function soft(s, x, y, size, col, align) { const g = W.V.ctx; g.font = "600 " + Math.round(size * 0.92) + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(20,16,40,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 1; g.fillStyle = col === "#ffc845" ? "#FFF1C9" : col || "#fff"; g.fillText(s, x, y); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; }
+  function soft(s, x, y, size, col, align) { const g = W.V.ctx; size = Math.min((fit.edge ? Math.max(size, 17.5) : size) * fit.z, align ? 999 : Math.max(size, (W.V.W - 24 - 2 * fit.edge) / (s.length * 0.56))); g.font = "600 " + Math.round(size * 0.92) + "px Rubik, system-ui, sans-serif"; g.textAlign = align || "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(20,16,40,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 1; g.fillStyle = col === "#ffc845" ? "#FFF1C9" : col || "#fff"; g.fillText(s, x, y); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; }
   const UI = () => ({ pad: "rgba(250,247,240,0.82)", edge: "rgba(43,37,64,0.28)", lw: 1.5, ink: "#2B2540", dot: "#FF8E78", dotEdge: "rgba(43,37,64,0.5)", out: "rgba(20,16,40,0.35)" });
   // The loupe: a big contact pad in the middle of the screen, with the reading
   function drawLoupe(g, w, h, ui) {
     // centered on screen (owner, 9 Dec 2026); on short screens it sits low, clear of the top buttons
-    let r = Math.min(130, w * 0.36, (h - 66) / 2), x = w / 2, y = Math.max(h / 2, r + 58), side = false;
+    let r = Math.min(130 * fit.z, w * 0.36, (h - 66) / 2), x = w / 2, y = Math.max(h / 2, r + 58), side = false;
     if (y + r > h - 8) y = h - r - 8;
     if (y - r - 28 < 50) side = true; // no room above for the reading: put it beside
     loupe.x = x; loupe.y = y; loupe.r = r;
@@ -243,19 +309,19 @@
   function controls(b) {
     const ui = UI();
     const g = W.V.ctx, w = W.V.W, h = W.V.H, small = h < 420;
-    pad.r = small ? 36 : 48; pad.x = w - pad.r - 16; pad.y = h - pad.r - (small ? 12 : 22); look.r = small ? 26 : 32; look.x = look.r + 16; look.y = h - look.r - (small ? 12 : 22);
+    const z = Math.min(fit.z, 2.4), e = fit.edge; pad.r = (small ? 36 : 48) * z; pad.x = w - pad.r - 16 - e; pad.y = h - pad.r - (small ? 12 : 22) - e; look.r = (small ? 26 : 32) * z; look.x = look.r + 16 + e; look.y = h - look.r - (small ? 12 : 22) - e;
     // the look-around pad
     g.globalAlpha = 0.9; g.fillStyle = ui.pad; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(look.x, look.y, look.r, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = ui.ink; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.save(); g.translate(look.x + Math.cos(a) * look.r * 0.55, look.y + Math.sin(a) * look.r * 0.55); g.rotate(a); g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); }
     g.beginPath(); g.arc(look.x, look.y, look.r * 0.2, 0, 7); g.fill();
-    if (!small) text("Look", look.x, look.y - look.r - 12, 13);
+    if (!small) text("Look", look.x, look.y - look.r - 12 * z, 13);
     if (S.mode === "ready") {
       // the contact pad: where on the ball you strike it
       g.fillStyle = "rgba(255,231,163,0.9)"; g.strokeStyle = ui.edge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, 7); g.fill(); g.stroke();
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pad.x - pad.r, pad.y); g.lineTo(pad.x + pad.r, pad.y); g.moveTo(pad.x, pad.y - pad.r); g.lineTo(pad.x, pad.y + pad.r); g.stroke();
       g.fillStyle = ui.dot; g.strokeStyle = ui.dotEdge; g.lineWidth = ui.lw; g.beginPath(); g.arc(pad.x + S.spot.x * pad.r * 0.86, pad.y + S.spot.y * pad.r * 0.86, small ? 8 : 10, 0, 7); g.fill(); g.stroke();
       if (loupe.open) drawLoupe(g, w, h, ui);
-      else text(spotText(S.spot), w - 14, pad.y - pad.r - 13, small ? 12 : 14, "#fff", "right");
+      else text(spotText(S.spot), w - 14 - e, pad.y - pad.r - 13 * z, small ? 12 : 14, "#fff", "right");
     }
     if (S.pull) {
       const q = S.pull, v = read(q), col = v.over ? "#ff5a45" : v.p >= 0.98 ? "#ffc845" : "#fff";
@@ -265,14 +331,14 @@
         // the shot is worked out as you aim: dots follow the start of its real flight through the air, with shadows on the grass
         const o = S.sp.simulate(S.L, { p: v.p, over: v.over, angle: v.angle, sx: S.spot.x, sy: S.spot.y, wild: 0 }, S.T);
         if (cheat) path(o); else arc(o, col);
-        const word = v.over ? "Too much" : Math.round(v.p * 100) + "%"; text(word, clamp(q.x0, 60, w - 60), clamp(q.y0 - q.full - 22, 24, h - 24), small ? 20 : 26, col);
+        const word = v.over ? "Too much" : Math.round(v.p * 100) + "%"; const up = q.id === "keys" ? 30 * z : q.full + 22; text(word, clamp(q.x0, 60, w - 60), clamp(q.y0 - up, 24, h - 24), small ? 20 : 26, col);
       }
     }
-    const top = small ? 70 : w < 560 ? 150 : 104;
-    if (S.mode === "ready" && (S.tip || S.newsT < 6) && !S.pull && !loupe.open) { const s = S.tip || S.news; if (s) text(s, w / 2, small ? h * 0.34 : top + 10, Math.min(small ? 15 : 19, (w - 24) / (s.length * 0.56))); }
+    const top = (small ? 70 : w < 560 ? 184 : 104) * (small ? 1 : z) + e;
+    if (S.mode === "ready" && (S.tip || S.newsT < 6) && !S.pull && !loupe.open) { const s = S.tip ? howTo() : S.news; if (s) text(s, w / 2, small ? h * 0.34 : top + 10, Math.min(small ? 15 : 19, (w - 24) / (s.length * 0.56))); }
     if ((S.mode === "result" || (S.mode === "fly" && S.t > S.o.when)) && S.msg) {
       const big = S.sp.ok(S.o.result), my = small ? h * 0.3 : w < 560 ? top + 14 : Math.max(top + 40, h * 0.2); text(S.msg, w / 2, my, big ? Math.min(small ? 38 : 60, w / (S.msg.length * 0.62)) : Math.min(small ? 18 : 26, (w - 24) / (S.msg.length * 0.55)), big ? "#ffc845" : "#fff");
-      if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46), small ? 14 : 18);
+      if (S.sub) text(S.sub, w / 2, my + (small ? 30 : 46 * z), small ? 14 : 18);
     }
     if (S.mode === "replay") text(S.paused ? "Paused" : S.rate < 1 ? "Slow motion" : "Replay", w / 2, small ? 22 : top - 10, small ? 13 : 16);
     void b;
@@ -341,6 +407,6 @@
     camMode = m; Object.assign(W.V, keepV); Object.assign(W.cam, keepC); Object.assign(S, keepS); hoopC = null;
   }
   addEventListener("resize", () => { if (S.mode === "menu") thumbs(); });
-  bests(); show("menu"); thumbs(); requestAnimationFrame(frame);
+  booted = true; bests(); show("menu"); thumbs(); requestAnimationFrame(frame);
   EO.GAME = { S, newRun, next, shoot: r => shoot(r), want, get cam() { return camMode; } }; // for testing in the console
 })();

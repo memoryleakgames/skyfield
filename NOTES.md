@@ -149,12 +149,12 @@ and that tap doesn't start a shot. A mouse still clicks straight onto the small 
 Power, the contact pad (curl and height) and "Too much" are Dad Sports' (`power()`, `read()`, `setSpot()`).
 
 Look-around: the Look pad (bottom left), right or middle drag, two-finger drag and pinch, the mouse wheel,
-arrow keys and +/-. Touching any of them switches to Manual, which is remembered relative to the target line.
+Q and E, Page Up and Page Down, and +/-. Touching any of them switches to Manual, which is remembered relative to the target line.
 `C` cycles cameras; Enter goes on to the next level.
 
 Replays (owner asked 9 Dec 2026 for scrubbing): after every shot a bar appears with Replay/Play/Pause, a scrub
 slider and Slow-mo (quarter speed). Dragging the slider pauses at that moment; the camera stays free throughout.
-Keys: Space or R play/pause, `,` and `.` step a frame, S toggles slow motion.
+Keys: R plays or pauses, left and right scrub, `,` and `.` step a frame, down toggles slow motion, Enter or Space goes on.
 
 ## Code
 Plain classic scripts, one namespace `EO`. No build step.
@@ -164,7 +164,9 @@ Plain classic scripts, one namespace `EO`. No build step.
 - `js/realm.js`: each sport's island, target, blocks and orb, sorted far to near. `js/ball.js`: `at()` (ball
   position at time t) and the spinning orb.
 - `js/game.js`: the run, cameras, input, screens. `EO.GAME` is exposed for console testing.
-- `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Mute saved as `skyfield-mute`.
+- `js/sound.js`: synthesized thump, net, post, doink, small crowd, wind bed. Sound and volume come from the studio's shared Settings.
+- `js/input.js` (studio helper, master in `site/brand/`), `js/menus.js` (shared How to play and Settings dialogs) and
+  `js/aim.js` (pull-back shots from keys, D-pad or stick; the same file in Dad Sports). Don't edit the copies here alone.
 - Taps reach links: only touches on the canvas are prevented (the Dad Sports home-link bug can't happen).
 - `tools/make_icons.py` draws the icons. `mockups/` holds the early look and figure review pages (history).
 

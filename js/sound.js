@@ -1,15 +1,14 @@
-// Sound, all synthesized. Short and soft, like the art: thumps, bells and glass, no crowd. Mute is remembered.
+// Sound, all synthesized. Short and soft, like the art: thumps, bells and glass, no crowd.
 (function () {
   "use strict";
-  let ac = null, out = null, noise = null, wind = null, muted = false;
-  try { muted = (localStorage.getItem("skyfield-mute") ?? localStorage.getItem("endless-overtime-mute")) === "1"; } catch (e) { /* private mode */ }
+  let ac = null, out = null, noise = null, wind = null, muted = false, level = 1; // both come from the shared Settings (js/menus.js)
   function unlock() {
     if (muted) return;
     try {
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* older Safari */ }
-        ac = new AC(); out = ac.createGain(); out.gain.value = 0.7; out.connect(ac.destination);
+        ac = new AC(); out = ac.createGain(); out.gain.value = 0.7 * level; out.connect(ac.destination);
         noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       if (ac.state !== "running") ac.resume().catch(() => {});
@@ -50,7 +49,8 @@
     if (!wind) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = "lowpass"; b.frequency.value = 500; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(); wind = { g, b }; }
     const a = Math.min(0.09, Math.abs(mph) * 0.004); wind.g.gain.setTargetAtTime(a, ac.currentTime, 0.4); wind.b.frequency.setTargetAtTime(350 + Math.abs(mph) * 18, ac.currentTime, 0.4);
   }
-  function mute(m) { muted = m; try { localStorage.setItem("skyfield-mute", m ? "1" : "0"); } catch (e) { /* fine */ } if (ac) (m ? ac.suspend() : ac.resume()).catch(() => {}); if (!m) unlock(); }
+  function mute(m) { if (m === muted) return; muted = m; if (ac) (m ? ac.suspend() : ac.resume()).catch(() => {}); if (!m) unlock(); }
+  function setVolume(v) { level = v / 0.8; if (out) out.gain.value = 0.7 * level; } // 0.8 is the Settings default
   document.addEventListener("visibilitychange", () => { if (ac) (document.hidden || muted ? ac.suspend() : ac.resume()).catch(() => {}); });
-  EO.SND = { unlock, play, setWind, mute, get muted() { return muted; } };
+  EO.SND = { unlock, play, setWind, mute, setVolume, get muted() { return muted; } };
 })();

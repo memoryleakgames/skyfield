@@ -96,3 +96,43 @@ body.realm #scrub { background: var(--r-glass); border: 1px solid rgba(255,255,2
 body.realm #scrub button { box-shadow: none; border-radius: 12px; }
 body.realm #time { accent-color: var(--r-ink); }
 body.realm #cheattag { background: var(--r-mint); border: 0; border-radius: 8px; color: var(--r-ink); }
+
+/* ---------- Settings, controllers and TV (studio standard). --ml-zoom comes from js/menus.js; game.js sizes the canvas text. ---------- */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#pause .pair { margin-bottom: 14px; }
+.pair button { padding-left: 8px; padding-right: 8px; }
+.card, #hud, #tools, #after { zoom: var(--ml-zoom, 1); }
+#tools button, #cams button, #scrub button { min-height: 44px; }
+body.realm #tools button { min-height: 44px; border-radius: 22px; }
+#after { width: min(640px, calc(100vw / var(--ml-zoom, 1) - 150px)); }
+body.realm button:focus-visible, html.ml-nav body.realm button:focus, html.ml-nav #time:focus { outline: 4px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 8px #2B2540; }
+/* The shared dialogs, in this game's soft frame */
+body.realm .ml-dlg { background: #FAF7F0; color: var(--r-ink); border: 1px solid rgba(255,255,255,0.6); border-radius: 22px; box-shadow: 0 18px 50px rgba(20,16,40,0.35); }
+body.realm .ml-dlg header { background: transparent; border-bottom: 1px solid var(--r-line); }
+body.realm .ml-dlg h2 { font-weight: 700; color: var(--r-ink); }
+body.realm .ml-dlg .ml-dbtn { border: 1px solid var(--r-line); border-radius: 12px; background: var(--r-orb); color: var(--r-ink); font-weight: 600; box-shadow: none; }
+body.realm .ml-dlg .ml-full { background: #fff; }
+body.realm .ml-settings label { border: 1px solid var(--r-line); border-radius: 12px; }
+body.realm .ml-settings label:has(input:checked) { background: var(--r-mint); }
+body.realm .ml-controls th, body.realm .ml-controls td { border: 1px solid var(--r-line); } body.realm .ml-controls th { background: #F1EBDD; }
+body.realm .ml-controls kbd { border: 1px solid var(--r-line); border-radius: 5px; }
+body.realm .ml-tip { border: 0; border-radius: 14px; background: var(--r-orb); color: var(--r-ink); box-shadow: 0 8px 24px rgba(20,16,40,0.3); }
+@media (max-height: 440px) {
+  .pair { gap: 8px; }
+  #tools { right: calc(max(10px, env(safe-area-inset-right)) + 164px); }
+  #after { width: min(620px, calc(100vw / var(--ml-zoom, 1) - 120px)); }
+  .cheatline { margin-bottom: 0; } #pause .pair { margin-bottom: 8px; }
+}
+@media (max-width: 520px) and (min-height: 441px) { #after { width: calc(100vw / var(--ml-zoom, 1) - 24px); } }
+@media (min-height: 600px) and (min-width: 600px) {
+  html.ml-tv { --edge: calc(var(--ml-safe, 0px) / var(--ml-zoom, 1)); }
+  html.ml-tv .screen { padding: max(16px, var(--ml-safe)); }
+  html.ml-tv #menu .card { width: min(760px, 100%); padding: 14px 20px 16px; }
+  html.ml-tv .sports { grid-template-columns: 1fr 1fr 1fr; } html.ml-tv .sport:last-child:nth-child(odd) { grid-column: auto; }
+  html.ml-tv #menu .lede { margin-bottom: 10px; } html.ml-tv #menu h1 { font-size: 34px; margin-bottom: 4px; }
+  html.ml-tv #hud { top: calc(var(--edge) + 4px); left: calc(var(--edge) + 4px); }
+  html.ml-tv #tools { top: calc(var(--edge) + 56px); right: calc(var(--edge) + 4px); }
+  html.ml-tv #after { bottom: calc(var(--edge) + 4px); width: min(560px, calc(100vw / var(--ml-zoom, 1) - 2 * var(--edge) - 240px)); }
+  html.ml-tv #what, html.ml-tv #tools button, html.ml-tv #scrub button, html.ml-tv .cheatline, html.ml-tv .cheatline button, html.ml-tv .sport .best { font-size: 16px; }
+  html.ml-tv button { min-height: 48px; }
+}

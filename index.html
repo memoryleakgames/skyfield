@@ -61,25 +61,28 @@
         <button type="button" class="sport" data-kind="hoop"><span class="nm">Hoop</span><span id="best-hoop" class="best"></span></button>
         <button type="button" class="sport" data-kind="bank"><span class="nm">Bank shot</span><span id="best-bank" class="best"></span></button>
       </div>
-      <p class="how">Pull back and release to shoot. The pad sets curl and height. Drag Look to move the camera.</p>
+      <div class="pair"><button type="button" data-ml-help>How to play</button><button type="button" data-ml-settings>Settings</button></div>
     </div>
   </div>
 </section>
 
 <section id="pause" class="screen" hidden>
   <div class="card small"><h2>Paused</h2>
-    <p class="cheatline"><button id="cheat" type="button" aria-pressed="false">Path cheat: off</button> Shows the path while aiming</p>
-    <div class="acts row2"><button id="resume" type="button" class="go">Keep playing</button><button id="quit" type="button">Quit to menu</button></div></div>
+    <div class="pair"><button id="resume" type="button" class="go" data-ml-back data-ml-default>Resume</button><button type="button" data-ml-help>How to play</button><button type="button" data-ml-settings>Settings</button><button id="quit" type="button">Quit to title</button></div>
+    <p class="cheatline"><button id="cheat" type="button" aria-pressed="false">Path cheat: off</button> Shows the path while aiming</p></div>
 </section>
 
 <section id="over" class="screen" hidden>
   <div class="card small">
     <h2>Final score <b id="oscore">0</b></h2>
     <p id="olevel" class="lede"></p><p id="obest"></p><p id="oline" class="dry"></p>
-    <div class="acts row2"><button id="again" type="button" class="go">Play again</button><button id="tomenu" type="button">Menu</button></div>
+    <div class="acts row2"><button id="again" type="button" class="go" data-ml-default>Play again</button><button id="tomenu" type="button" data-ml-back>Title screen</button></div>
   </div>
 </section>
 
+<script src="js/input.js"></script>
+<script src="js/menus.js"></script>
+<script src="js/aim.js"></script>
 <script src="js/world.js"></script>
 <script src="js/sports.js"></script>
 <script src="js/sound.js"></script>
