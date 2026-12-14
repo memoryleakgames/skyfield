@@ -254,6 +254,7 @@
   $("slow").onclick = () => { S.rate = S.rate < 1 ? 1 : 0.25; SND.play("click"); scrubLook(); };
   for (const b of document.querySelectorAll("#menu .sport")) b.onclick = () => { SND.unlock(); SND.play("click"); newRun(b.dataset.kind); };
   $("again").onclick = () => { SND.play("click"); newRun(S.run.kind); };
+  window.MLShare($("share"), () => "I reached level " + S.run.level + " of " + MODES[S.run.kind].name + " in Skyfield. Score: " + S.run.score + (cheat ? " (with the path cheat on)" : "") + "\nhttps://memoryleakgames.com/skyfield/");
   $("tomenu").onclick = menu; $("quit").onclick = menu;
   $("resume").onclick = resume;
   $("pauseb").onclick = e => { e.stopPropagation(); pause(); };
